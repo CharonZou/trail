@@ -252,6 +252,8 @@ export const de = {
     "retry": "Erneut versuchen",
   },
   "nav": {
+    "back": "Zurück",
+    "forward": "Vorwärts",
     "pinnedSessions": "Angeheftet",
     "home": "Startseite",
     "newTask": "Neue Aufgabe",

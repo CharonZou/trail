@@ -254,6 +254,8 @@ export const zhTW = {
     retry: "重試",
   },
   nav: {
+    back: "後退",
+    forward: "前進",
     pinnedSessions: "釘選",
     home: "首頁",
     newTask: "新建任務",

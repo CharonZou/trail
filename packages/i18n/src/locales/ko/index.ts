@@ -261,6 +261,8 @@ export const ko = {
     retry: "다시 시도",
   },
   nav: {
+    back: "뒤로",
+    forward: "앞으로",
     "pinnedSessions": "고정됨",
     home: "홈",
     newTask: "새 작업",

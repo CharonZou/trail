@@ -252,6 +252,8 @@ export const fr = {
     "retry": "Réessayer",
   },
   "nav": {
+    "back": "Précédent",
+    "forward": "Suivant",
     "pinnedSessions": "Épinglées",
     "home": "Accueil",
     "newTask": "Nouvelle tâche",

@@ -27,6 +27,7 @@ import {
   IconSearch,
 } from "./icons";
 import { ProjectOpenWithButton } from "./ProjectOpenWithButton";
+import { NavHistoryControls } from "./NavHistoryControls";
 import { TooltipButton } from "./ui";
 
 function projectName(path?: string | null, name?: string | null) {
@@ -259,6 +260,7 @@ export function ConversationTopbar({
             <IconSidebar size={15} />
           </TooltipButton>
         </div>
+        <NavHistoryControls />
         {scheduledSession ? (
           <button
             type="button"

@@ -252,6 +252,8 @@ export const es = {
     "retry": "Reintentar",
   },
   "nav": {
+    "back": "Atrás",
+    "forward": "Adelante",
     "pinnedSessions": "Fijadas",
     "home": "Inicio",
     "newTask": "Nueva tarea",

@@ -254,6 +254,8 @@ export const zhCN = {
     retry: "重试",
   },
   nav: {
+    back: "后退",
+    forward: "前进",
     pinnedSessions: "置顶",
     home: "首页",
     newTask: "新建任务",

@@ -259,6 +259,8 @@ export const en = {
     retry: "Retry",
   },
   nav: {
+    back: "Back",
+    forward: "Forward",
     "pinnedSessions": "Pinned",
     home: "Home",
     newTask: "New task",

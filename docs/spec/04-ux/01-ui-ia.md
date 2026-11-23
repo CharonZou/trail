@@ -89,10 +89,13 @@ destination, chat as the home surface, tools and permissions inline.
   Boot splash, search, and toasts stay above that band.
   Preview navigation must also remain above the panel;
   macOS keeps native traffic lights and its existing fullscreen insets.
-  Destination history is
-  shortcut-first (`Cmd/Ctrl+[` and `Cmd/Ctrl+]`) with no dedicated back/forward
-  chrome; while Extensions is active, the footer Plugins button performs one
-  Back step as the only pointer affordance. The main titlebar has no
+  Destination history keeps its keyboard shortcuts as the primary path
+  (`Cmd/Ctrl+[` and `Cmd/Ctrl+]`) and renders one back/forward pair as the
+  pointer affordance at the left of the main titlebar; the chat page mounts the
+  same pair at the start of its conversation topbar. Each button disables at
+  the end of the stack it cannot advance past, so the pair also reflects the
+  history state. While Extensions is active, the footer Plugins button still
+  performs one Back step. The main titlebar has no
   notification action; the durable local inbox opens from the sidebar footer
   bell instead (D130/D117). In work-panel preview mode, MainChat is unmounted
   and a window-level 46px chrome row keeps New Task, sidebar, and native window
@@ -491,10 +494,11 @@ shared capability contract:
 - `page` state: `chat | scheduled | plugins | settings`; `chat` is the
   conversation-surface route, not an operating mode. The project
   archive is the `projects` settings tab rather than a standalone page.
-- Destination history is linear; `Cmd/Ctrl+[` and `Cmd/Ctrl+]` traverse it
-  without persistent back/forward chrome. While Extensions is active, the
-  footer Plugins button reuses one Back step (§2 shell regions); no separate
-  back or forward control is added.
+- Destination history is linear; `Cmd/Ctrl+[` and `Cmd/Ctrl+]` traverse it,
+  and the back/forward pair at the left of the main titlebar (at the start of
+  the conversation topbar on the chat page) mirrors the stack: back disables
+  at the beginning, forward at the end. While Extensions is active, the
+  footer Plugins button reuses one Back step (§2 shell regions).
 - Selecting a project tab reuses `project.set` when its path differs from the
   selected host workspace and keeps the other tabs retained.
 - Selecting a project-scoped thread activates its project before switching to

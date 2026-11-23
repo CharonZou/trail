@@ -473,6 +473,16 @@
   gap: 4px;
 }
 
+/* Destination history: back/forward read as one group. They live at the left
+ * of the main titlebar and, on the chat page, right after the sidebar lead
+ * slot, so the pointer affordance matches the browser convention while the
+ * keyboard shortcuts stay the primary path. */
+.history-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .main-titlebar-left {
   pointer-events: auto;
   display: flex;
@@ -756,6 +766,7 @@
 .app-work-panel-toggle,
 .main-titlebar .title-nav-btn,
 .window-chrome-row .title-nav-btn,
+.history-nav .title-nav-btn,
 .work-panel-new-tab,
 .work-panel-maximize,
 .settings-tier-swap,
@@ -779,6 +790,7 @@
 .app-work-panel-toggle:hover:not(:disabled),
 .main-titlebar .title-nav-btn:hover:not(:disabled),
 .window-chrome-row .title-nav-btn:hover:not(:disabled),
+.history-nav .title-nav-btn:hover:not(:disabled),
 .work-panel-new-tab:hover:not(:disabled),
 .work-panel-maximize:hover:not(:disabled),
 .settings-close:hover:not(:disabled) {
@@ -790,6 +802,7 @@
 .app-work-panel-toggle:disabled,
 .main-titlebar .title-nav-btn:disabled,
 .window-chrome-row .title-nav-btn:disabled,
+.history-nav .title-nav-btn:disabled,
 .work-panel-new-tab:disabled,
 .work-panel-maximize:disabled {
   opacity: 0.4;

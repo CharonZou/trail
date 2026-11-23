@@ -261,6 +261,8 @@ export const tr = {
     retry: "Tekrar dene",
   },
   nav: {
+    back: "Geri",
+    forward: "İleri",
     "pinnedSessions": "Sabitlenmiş",
     home: "Ana sayfa",
     newTask: "Yeni görev",

@@ -251,6 +251,8 @@ export const ptBR = {
     retry: "Tentar novamente",
   },
   nav: {
+    back: "Voltar",
+    forward: "Avançar",
     pinnedSessions: "Fixadas",
     home: "Início",
     newTask: "Nova tarefa",

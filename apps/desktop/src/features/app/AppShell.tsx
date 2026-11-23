@@ -15,6 +15,7 @@ import {
   IconPanelOpen,
 } from "../../components/icons";
 import { LifecycleConfirmationDialog } from "../../components/LifecycleConfirmationDialog";
+import { NavHistoryControls } from "../../components/NavHistoryControls";
 import { ProjectCreateDialog } from "../../components/ProjectCreateDialog";
 import { SearchDialog } from "../../components/SearchDialog";
 import { Sidebar } from "../../components/Sidebar";
@@ -222,15 +223,16 @@ export function AppShell() {
                       presentedWorkPanelOpen && "work-panel-open",
                     )}
                   >
-                    {sidebarCollapsed && (
-                      <div className="main-titlebar-left no-drag">
+                    <div className="main-titlebar-left no-drag">
+                      <NavHistoryControls />
+                      {sidebarCollapsed && (
                         <CollapsedTitlebarActions
                           onToggleSidebar={reopenSidebar}
                           onNewTask={() => void runMenuCommand("newTask")}
                           sidebarToggleShortcut={sidebarToggleShortcut}
                         />
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                 )}
                 {page !== "settings" ? <UpdateBanner /> : null}

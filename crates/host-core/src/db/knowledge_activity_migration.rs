@@ -76,7 +76,7 @@ mod tests {
             .conn()
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 29);
+        assert_eq!(version, crate::db::SCHEMA_VERSION);
         let exists: i64 = reopened
             .conn()
             .query_row(

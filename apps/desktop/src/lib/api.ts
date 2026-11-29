@@ -5,17 +5,22 @@ import type {
   AgentApplication,
   AgentApplicationCreateInput,
   AgentApplicationUpdateInput,
+  KnowledgeAskInput,
+  KnowledgeAskResult,
   KnowledgeCreateLibraryInput,
   KnowledgeActivityListResult,
   KnowledgeActivityTrendResult,
   KnowledgeDocument,
+  KnowledgeDocumentContent,
   KnowledgeDocumentPreview,
+  KnowledgeGraphResult,
   KnowledgeImportFilesResult,
   KnowledgeIndexResult,
   KnowledgeLibrary,
   KnowledgeSearchInput,
   KnowledgeSearchResult,
   KnowledgeUpdateLibraryInput,
+  KnowledgeWikiResult,
 } from "@trail/shared";
 import type {
   ConfigSyncTestInput,
@@ -807,6 +812,19 @@ export const api = {
     ),
   knowledgeGetDocument: (input: { libraryId: string; documentId: string }) =>
     invoke<KnowledgeDocumentPreview>(IPC.invoke.knowledgeGetDocument, input),
+  /** The stored body, backfilled on first read for pre-v30 rows. */
+  knowledgeGetDocumentContent: (input: { libraryId: string; documentId: string }) =>
+    invoke<KnowledgeDocumentContent>(IPC.invoke.knowledgeGetDocumentContent, input),
+  /** Rewrites a Markdown/text body and rechunks it in one host transaction. */
+  knowledgeSaveDocumentContent: (input: {
+    libraryId: string;
+    documentId: string;
+    content: string;
+  }) =>
+    invoke<{ document: KnowledgeDocument }>(
+      IPC.invoke.knowledgeSaveDocumentContent,
+      input,
+    ),
   /** Opens the native file picker in main and imports the chosen files. */
   knowledgeImportFiles: (libraryId: string) =>
     invoke<KnowledgeImportFilesResult>(IPC.invoke.knowledgeImportFiles, libraryId),
@@ -819,6 +837,18 @@ export const api = {
       IPC.invoke.knowledgeSearch,
       input,
     ),
+  /** Grounded answer: retrieval in host-core, one completion in main. */
+  knowledgeAsk: (input: KnowledgeAskInput) =>
+    invoke<KnowledgeAskResult>(IPC.invoke.knowledgeAsk, input),
+  /** Records the question in the library activity trail. */
+  knowledgeRecordAsk: (input: { libraryId: string; question: string }) =>
+    invoke<{ recorded: boolean }>(IPC.invoke.knowledgeRecordAsk, input),
+  /** Folder pages derived from stored bodies; recomputed on every read. */
+  knowledgeWiki: (libraryId: string) =>
+    invoke<KnowledgeWikiResult>(IPC.invoke.knowledgeWiki, libraryId),
+  /** Document/folder graph with link and shared-title edges. */
+  knowledgeGraph: (libraryId: string) =>
+    invoke<KnowledgeGraphResult>(IPC.invoke.knowledgeGraph, libraryId),
   knowledgeIndexLibrary: (libraryId: string) =>
     invoke<KnowledgeIndexResult>(IPC.invoke.knowledgeIndexLibrary, libraryId),
   knowledgeListActivities: (input?: { libraryId?: string; limit?: number }) =>

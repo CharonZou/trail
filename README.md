@@ -27,7 +27,7 @@ Local-first · Model-agnostic · Plugin-powered · macOS / Windows / Linux
 
 <br />
 
-<img src="docs/image/readme/hero.png" alt="Trail" width="94%" />
+<img src="docs/image/readme/trail-macbook-forest.png" alt="Trail — Forest theme on MacBook" width="94%" />
 
 </div>
 
@@ -108,6 +108,16 @@ with the default Forest theme — no mockups.
 | <img src="docs/image/readme/extensions.png" alt="Extensions" width="100%" /> | <img src="docs/image/readme/settings.png" alt="Appearance settings" width="100%" /> |
 
 Theme, layout, language and typography are settings, not design.
+
+## Mockups
+
+Forest-theme product mockups based on the real screenshots above.
+
+<img src="docs/image/readme/trail-hero-forest.png" alt="Trail product overview" width="94%" />
+
+| Asset center | Extensions |
+| --- | --- |
+| <img src="docs/image/readme/trail-macbook-asset.png" alt="Asset center mockup" width="100%" /> | <img src="docs/image/readme/trail-macbook-extensions.png" alt="Extensions mockup" width="100%" /> |
 
 ## Quick start
 

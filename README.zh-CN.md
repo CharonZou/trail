@@ -27,7 +27,7 @@
 
 <br />
 
-<img src="docs/image/readme/hero.png" alt="Trail" width="94%" />
+<img src="docs/image/readme/trail-macbook-forest.png" alt="Trail · 森林主题 MacBook 样机" width="94%" />
 
 </div>
 
@@ -92,6 +92,16 @@ Trail 是独立桌面应用，不是 IDE 插件，也不是终端前端。项目
 | <img src="docs/image/readme/extensions.png" alt="扩展与插件市场" width="100%" /> | <img src="docs/image/readme/settings.png" alt="外观设置" width="100%" /> |
 
 主题、排版、语言与字号都是设置项，而不是写死的设计。
+
+## 样机展示
+
+基于上方真实截图制作的森林主题产品样机。
+
+<img src="docs/image/readme/trail-hero-forest.png" alt="Trail 产品概览" width="94%" />
+
+| 资产中心 | 插件扩展 |
+| --- | --- |
+| <img src="docs/image/readme/trail-macbook-asset.png" alt="资产中心样机" width="100%" /> | <img src="docs/image/readme/trail-macbook-extensions.png" alt="插件扩展样机" width="100%" /> |
 
 ## 快速开始
 

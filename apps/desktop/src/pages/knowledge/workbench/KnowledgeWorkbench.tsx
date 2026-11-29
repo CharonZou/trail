@@ -26,18 +26,21 @@ import { WorkbenchCatalog } from "./WorkbenchCatalog";
 import { WorkbenchReader } from "./WorkbenchReader";
 import { WorkbenchRail } from "./WorkbenchRail";
 import { WorkbenchSearch } from "./WorkbenchSearch";
+import { WorkbenchAsk } from "./WorkbenchAsk";
+import { WorkbenchWiki } from "./WorkbenchWiki";
+import { WorkbenchGraph } from "./WorkbenchGraph";
 import { docStats, heroDescription } from "./doc-stats";
 import { docHealth } from "./doc-health";
 import type { OutlineItem } from "./types";
 
 type WorkbenchTab = "docs" | "search" | "ask" | "wiki" | "graph";
 
-const TABS: Array<{ id: WorkbenchTab; icon: typeof IconBookOpen; available: boolean }> = [
-  { id: "docs", icon: IconBookOpen, available: true },
-  { id: "search", icon: IconSearch, available: true },
-  { id: "ask", icon: IconChat, available: false },
-  { id: "wiki", icon: IconLink, available: false },
-  { id: "graph", icon: IconSparkles, available: false },
+const TABS: Array<{ id: WorkbenchTab; icon: typeof IconBookOpen }> = [
+  { id: "docs", icon: IconBookOpen },
+  { id: "search", icon: IconSearch },
+  { id: "ask", icon: IconChat },
+  { id: "wiki", icon: IconLink },
+  { id: "graph", icon: IconSparkles },
 ];
 
 type WorkbenchProps = {
@@ -65,9 +68,8 @@ function errorText(error: unknown): string {
 /**
  * The library workbench: one full-bleed surface with the library bar on top and
  * three panes underneath (files/outline, reader, rail). Tabs switch the center
- * pane; the assistant, wiki and graph tabs are declared here but arrive in the
- * next phases, so they render an explicit phase note rather than placeholder
- * data.
+ * pane; every tab reads real library data — search and grounded answers from
+ * host-core retrieval, a derived folder wiki and the document graph.
  */
 export function KnowledgeWorkbench({
   library,
@@ -220,7 +222,11 @@ export function KnowledgeWorkbench({
     setTab("docs");
   };
 
-  const comingTab = TABS.find((item) => item.id === tab);
+  // Tabs that hand back a document id do not have the row object at hand.
+  const selectDocumentById = (documentId: string): void => {
+    setActiveId(documentId);
+    setTab("docs");
+  };
 
   return (
     <div className="knowledge-workbench">
@@ -257,12 +263,7 @@ export function KnowledgeWorkbench({
               type="button"
               role="tab"
               aria-selected={tab === item.id}
-              title={item.available ? undefined : t("knowledge.workbench.tabComing")}
-              className={cx(
-                "kw-tab",
-                tab === item.id && "is-active",
-                !item.available && "is-coming",
-              )}
+              className={cx("kw-tab", tab === item.id && "is-active")}
               onClick={() => setTab(item.id)}
             >
               <item.icon size={13} aria-hidden />
@@ -405,16 +406,21 @@ export function KnowledgeWorkbench({
             />
           ) : null}
         </div>
+      ) : tab === "ask" ? (
+        <div className="kw-body is-single">
+          <WorkbenchAsk
+            library={library}
+            onOpenDocument={selectDocumentById}
+            onFinished={onSaveFinished}
+          />
+        </div>
+      ) : tab === "wiki" ? (
+        <div className="kw-body is-single">
+          <WorkbenchWiki library={library} onOpenDocument={selectDocumentById} />
+        </div>
       ) : (
         <div className="kw-body is-single">
-          <div className="kw-phase">
-            <span className="kw-phase__icon" aria-hidden>
-              {comingTab ? <comingTab.icon size={18} /> : null}
-            </span>
-            <h2>{t(`knowledge.workbench.tabs.${tab}`)}</h2>
-            <p>{t(`knowledge.workbench.phase.${tab}`)}</p>
-            <span className="kw-phase__badge">{t("knowledge.workbench.tabComing")}</span>
-          </div>
+          <WorkbenchGraph library={library} onOpenDocument={selectDocumentById} />
         </div>
       )}
     </div>

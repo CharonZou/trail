@@ -405,7 +405,13 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
       return handler(...args);
     },
   });
-  registerKnowledgeIpc({ registrar, getHost, getMainWindow });
+  registerKnowledgeIpc({
+    registrar,
+    getHost,
+    getMainWindow,
+    resolveAgentRuntimeLaunch,
+    vendorOAuth,
+  });
   registerAgentAppsIpc({ registrar, getHost, getMainWindow });
   registerWorkspaceIpc({
     registrar,

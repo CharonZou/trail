@@ -9,17 +9,45 @@ use rusqlite::Transaction;
 /// Rows that predate v30 keep `content_state = 'legacy'` and are backfilled by
 /// `knowledge.getDocumentContent` on first open (re-extract from `source_path`,
 /// or a de-duplicating chunk join when the source file is gone).
-const ADD_COLUMNS: &str = r#"
-ALTER TABLE knowledge_documents ADD COLUMN content_md TEXT NOT NULL DEFAULT '';
-ALTER TABLE knowledge_documents ADD COLUMN content_state TEXT NOT NULL DEFAULT 'legacy'
-  CHECK (content_state IN ('legacy', 'ready', 'failed'));
-ALTER TABLE knowledge_documents ADD COLUMN content_kind TEXT NOT NULL DEFAULT 'text'
-  CHECK (content_kind IN ('markdown', 'text', 'pdf-text', 'office-text'));
-ALTER TABLE knowledge_documents ADD COLUMN char_count INTEGER NOT NULL DEFAULT 0;
-"#;
+/// One entry per column so a database that already carries some of them (for
+/// instance a test fixture built from the current schema and stamped v29) is
+/// repaired instead of failing on the first duplicate ALTER.
+const COLUMNS: &[(&str, &str)] = &[
+    (
+        "content_md",
+        "ALTER TABLE knowledge_documents ADD COLUMN content_md TEXT NOT NULL DEFAULT ''",
+    ),
+    (
+        "content_state",
+        "ALTER TABLE knowledge_documents ADD COLUMN content_state TEXT NOT NULL DEFAULT 'legacy'
+           CHECK (content_state IN ('legacy', 'ready', 'failed'))",
+    ),
+    (
+        "content_kind",
+        "ALTER TABLE knowledge_documents ADD COLUMN content_kind TEXT NOT NULL DEFAULT 'text'
+           CHECK (content_kind IN ('markdown', 'text', 'pdf-text', 'office-text'))",
+    ),
+    (
+        "char_count",
+        "ALTER TABLE knowledge_documents ADD COLUMN char_count INTEGER NOT NULL DEFAULT 0",
+    ),
+];
+
+fn has_column(tx: &Transaction<'_>, column: &str) -> Result<bool> {
+    let exists: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('knowledge_documents') WHERE name = ?1)",
+        [column],
+        |row| row.get(0),
+    )?;
+    Ok(exists)
+}
 
 fn migrate_v29_to_v30_tx(tx: &Transaction<'_>) -> Result<()> {
-    tx.execute_batch(ADD_COLUMNS)?;
+    for (column, ddl) in COLUMNS {
+        if !has_column(tx, column)? {
+            tx.execute(ddl, [])?;
+        }
+    }
     tx.pragma_update(None, "user_version", 30i64)?;
     Ok(())
 }
@@ -111,11 +139,45 @@ mod tests {
         assert_eq!(count, 1, "existing chunks must survive the migration");
     }
 
+    /// Test fixtures build the current schema and then stamp an old version,
+    /// so the columns already exist when the migration runs. The per-column
+    /// guard must repair the stamp instead of failing on a duplicate column.
+    #[test]
+    fn a_restamped_database_that_already_has_the_columns_is_repaired() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("restamped.sqlite");
+        let db = Database::open(&path).unwrap();
+        db.conn()
+            .pragma_update(None, "user_version", 29i64)
+            .unwrap();
+        migrate_v29_to_v30(db.conn(), &path).unwrap();
+        let version: i64 = db
+            .conn()
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 30);
+        let columns: i64 = db
+            .conn()
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('knowledge_documents')
+                  WHERE name IN ('content_md', 'content_state', 'content_kind', 'char_count')",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(columns, 4);
+    }
+
+    /// A backup is only meaningful for the version being upgraded, so running
+    /// the migration again at v30 refuses rather than overwriting the backup.
     #[test]
     fn migration_is_not_applied_twice() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("double.sqlite");
         let db = Database::open(&path).unwrap();
+        db.conn()
+            .pragma_update(None, "user_version", 29i64)
+            .unwrap();
         migrate_v29_to_v30(db.conn(), &path).unwrap();
         assert!(migrate_v29_to_v30(db.conn(), &path).is_err());
     }

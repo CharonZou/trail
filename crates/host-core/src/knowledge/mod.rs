@@ -8,6 +8,7 @@
 pub mod chunk;
 pub mod embed;
 pub mod extract;
+mod insights;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -229,6 +230,24 @@ pub async fn handle(
             documents::delete_document(&st.db, params)
         }
         "knowledge.search" => retrieval::search(state, params).await,
+        "knowledge.wiki" => {
+            let st = state.lock().await;
+            insights::wiki(&st.db, params)
+        }
+        "knowledge.graph" => {
+            let st = state.lock().await;
+            insights::graph(&st.db, params)
+        }
+        // The answer itself is produced by the desktop model call, so the host
+        // only records that the question was asked; the rail reads this trail.
+        "knowledge.recordAsk" => {
+            let library_id = library_id_param(params)?;
+            let question = require_str(params, "question")?;
+            let st = state.lock().await;
+            get_library_row(&st.db, &library_id)?;
+            record_activity(&st.db, "ask", Some(&library_id), None, question);
+            Ok(json!({ "recorded": true }))
+        }
         "knowledge.indexLibrary" => index_library(state, params).await,
         "knowledge.listActivities" => {
             let st = state.lock().await;

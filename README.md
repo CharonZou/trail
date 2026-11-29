@@ -191,9 +191,8 @@ history is intentionally omitted.
 
 ### Next: knowledge workbench
 
-The document page is being rebuilt from a library detail list into a workbench,
-in phases. Phase 1 is implemented and in review; it is not part of a release
-yet.
+The document page is being rebuilt from a library detail list into a workbench.
+All five tabs are implemented and in review; it is not part of a release yet.
 
 * **Three panes, one surface.** Collapsible file tree and heading outline on
   the left, the document beside it, and a rail of health, metadata, index state,
@@ -208,11 +207,15 @@ yet.
   body, failed or pending indexing, no headings, stale update — never a
   hardcoded number.
 * **Search stays in context.** A search tab answers library-scoped queries
-  beside the open document. Ask AI, Wiki and graph are declared as next phases
-  rather than filled with placeholder data.
-
-Later phases add cited answers (Ask AI), deterministic wiki pages and a
-document graph.
+  beside the open document.
+* **Cited answers.** Ask AI retrieves six passages from the library, answers
+  with your default chat model, and marks every claim `[n]`; each citation
+  opens the document it came from. A successful answer records one `ask`
+  activity, a failed one records nothing, and no conversation is stored.
+* **Derived wiki and graph.** Wiki pages group documents by folder and list
+  their Markdown headings; the graph draws folders, Markdown links and shared
+  title terms on a draggable canvas. Both are computed from the stored bodies
+  on every read, with no generated text written to the database.
 
 ## Repository layout
 

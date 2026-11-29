@@ -495,3 +495,185 @@ fn saving_rejects_pdf_and_office_bodies() {
     .unwrap_err();
     assert_eq!(error.kind, "INVALID_PARAMS");
 }
+
+fn insert_insight_doc(
+    db: &Database,
+    library_id: &str,
+    id: &str,
+    title: &str,
+    source_path: Option<&str>,
+    body: &str,
+) {
+    let now = now_ms();
+    db.conn()
+        .execute(
+            "INSERT INTO knowledge_documents
+               (id, library_id, title, source_path, media_type, byte_size, status, chunk_count,
+                content_hash, content_md, content_state, content_kind, char_count,
+                created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, 'text/markdown', ?5, 'ready', 1, ?6, ?7, 'ready',
+                     'markdown', ?8, ?9, ?9)",
+            params![
+                id,
+                library_id,
+                title,
+                source_path,
+                body.len() as i64,
+                format!("hash-{id}"),
+                body,
+                body.chars().count() as i64,
+                now
+            ],
+        )
+        .unwrap();
+}
+
+#[test]
+fn wiki_groups_sections_by_folder_and_keeps_only_markdown_headings() {
+    let (dir, db) = open_db();
+    let secrets = crate::secrets::SecretStore::open(dir.path()).unwrap();
+    let id = create_plain_library(&db, &secrets);
+    insert_insight_doc(
+        &db,
+        &id,
+        "a",
+        "Alpha",
+        Some("docs/user/a.md"),
+        "# One\n\n## Two\n```\n# code\n```",
+    );
+    insert_insight_doc(&db, &id, "b", "Beta", Some("docs/user/b.md"), "plain body");
+    insert_insight_doc(&db, &id, "c", "Root", Some("README.md"), "# Root doc");
+
+    let wiki = insights::wiki(&db, &json!({ "libraryId": id })).unwrap();
+    let pages = wiki["pages"].as_array().unwrap();
+    assert_eq!(pages.len(), 2, "docs/user plus the library root");
+    let user_page = pages.iter().find(|page| page["folder"] == "user").unwrap();
+    assert_eq!(user_page["documentCount"], 2);
+    let alpha = user_page["documents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|doc| doc["documentId"] == "a")
+        .unwrap();
+    let headings = alpha["headings"].as_array().unwrap();
+    assert_eq!(headings.len(), 2, "fenced code is not a heading");
+    assert_eq!(headings[1]["text"], "Two");
+    let root_page = pages.iter().find(|page| page["slug"] == "root").unwrap();
+    assert_eq!(root_page["documentCount"], 1);
+}
+
+#[test]
+fn graph_links_documents_that_reference_each_other_and_folders_every_document() {
+    let (dir, db) = open_db();
+    let secrets = crate::secrets::SecretStore::open(dir.path()).unwrap();
+    let id = create_plain_library(&db, &secrets);
+    insert_insight_doc(
+        &db,
+        &id,
+        "a",
+        "Alpha",
+        Some("docs/a.md"),
+        "See [Beta](b.md).",
+    );
+    insert_insight_doc(&db, &id, "b", "Beta guide", Some("docs/b.md"), "nothing");
+    insert_insight_doc(&db, &id, "c", "Gamma", Some("docs/c.md"), "nothing");
+
+    let graph = insights::graph(&db, &json!({ "libraryId": id })).unwrap();
+    let nodes = graph["nodes"].as_array().unwrap();
+    assert_eq!(nodes.len(), 4, "three documents plus one folder node");
+    let edges = graph["edges"].as_array().unwrap();
+    assert!(edges
+        .iter()
+        .any(|edge| edge["kind"] == "link" && edge["source"] == "a" && edge["target"] == "b"));
+    assert_eq!(
+        edges.iter().filter(|edge| edge["kind"] == "folder").count(),
+        3
+    );
+}
+
+#[test]
+fn wiki_and_graph_trim_the_shared_absolute_prefix_from_folder_names() {
+    let (dir, db) = open_db();
+    let secrets = crate::secrets::SecretStore::open(dir.path()).unwrap();
+    let id = create_plain_library(&db, &secrets);
+    insert_insight_doc(
+        &db,
+        &id,
+        "a",
+        "Alpha",
+        Some("D:/work/docs/user/a.md"),
+        "# A",
+    );
+    insert_insight_doc(
+        &db,
+        &id,
+        "b",
+        "Beta",
+        Some("D:/work/docs/user/cases/b.md"),
+        "# B",
+    );
+
+    let wiki = insights::wiki(&db, &json!({ "libraryId": id })).unwrap();
+    let folders: Vec<&str> = wiki["pages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|page| page["folder"].as_str().unwrap())
+        .collect();
+    assert_eq!(folders, vec!["user", "user/cases"]);
+
+    let graph = insights::graph(&db, &json!({ "libraryId": id })).unwrap();
+    let folder_titles: Vec<&str> = graph["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|node| node["kind"] == "folder")
+        .map(|node| node["title"].as_str().unwrap())
+        .collect();
+    assert_eq!(folder_titles.len(), 2);
+    assert!(folder_titles.iter().all(|title| !title.contains("D:/")));
+}
+
+#[test]
+fn legacy_documents_without_a_materialized_body_still_appear_in_wiki_and_graph() {
+    let (dir, db) = open_db();
+    let secrets = crate::secrets::SecretStore::open(dir.path()).unwrap();
+    let id = create_plain_library(&db, &secrets);
+    insert_insight_doc(&db, &id, "a", "Alpha", Some("docs/a.md"), "# Head");
+    // v30 leaves a pre-existing document's body empty until the first read.
+    db.conn()
+        .execute(
+            "INSERT INTO knowledge_documents
+               (id, library_id, title, source_path, media_type, byte_size, status, chunk_count,
+                content_hash, content_md, content_state, content_kind, char_count,
+                created_at, updated_at)
+             VALUES ('legacy', ?1, 'Legacy note', 'docs/legacy.md', 'text/markdown', 10, 'ready', 1,
+                     'hash-legacy', '', 'legacy', 'markdown', 10, 1, 1)",
+            params![id],
+        )
+        .unwrap();
+
+    let wiki = insights::wiki(&db, &json!({ "libraryId": id })).unwrap();
+    let page = wiki["pages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|page| page["folder"] == "docs")
+        .unwrap()
+        .clone();
+    assert_eq!(page["documentCount"], 2);
+    let legacy = page["documents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|doc| doc["documentId"] == "legacy")
+        .unwrap();
+    assert!(legacy["headings"].as_array().unwrap().is_empty());
+
+    let graph = insights::graph(&db, &json!({ "libraryId": id })).unwrap();
+    assert!(graph["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|node| node["id"] == "legacy" && node["kind"] == "document"));
+}

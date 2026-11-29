@@ -26,19 +26,61 @@ test("the workbench derives its numbers from the stored body", async () => {
   assert.doesNotMatch(workbench, /join\("\\n\\n"\)/);
 });
 
-test("tabs are declared once and unimplemented phases render an explicit note", async () => {
+test("all five tabs open a real surface instead of a phase note", async () => {
   const workbench = await read("../src/pages/knowledge/workbench/KnowledgeWorkbench.tsx");
   for (const tab of ["docs", "search", "ask", "wiki", "graph"]) {
     assert.match(workbench, new RegExp(`id: "${tab}"`));
   }
-  assert.match(workbench, /{ id: "docs", icon: IconBookOpen, available: true }/);
-  assert.match(workbench, /{ id: "search", icon: IconSearch, available: true }/);
-  for (const tab of ["ask", "wiki", "graph"]) {
-    assert.match(workbench, new RegExp(`{ id: "${tab}", icon: Icon\\w+, available: false }`));
-  }
-  // Unavailable tabs explain the phase instead of showing placeholder data.
-  assert.match(workbench, /knowledge\.workbench\.tabComing/);
-  assert.match(workbench, /knowledge\.workbench\.phase\.\$\{tab\}/);
+  // No tab is marked unavailable or rendered as a coming-soon card.
+  assert.doesNotMatch(workbench, /available: (true|false)/);
+  assert.doesNotMatch(workbench, /tabComing|kw-phase|knowledge\.workbench\.phase/);
+  assert.match(workbench, /<WorkbenchAsk/);
+  assert.match(workbench, /<WorkbenchWiki/);
+  assert.match(workbench, /<WorkbenchGraph/);
+  // Every surface that names a document can open it in the Documents tab.
+  assert.match(workbench, /const selectDocumentById = \(documentId: string\): void =>/);
+  assert.match(workbench, /setActiveId\(documentId\);\n    setTab\("docs"\);/);
+});
+
+test("Ask AI answers from retrieved passages and cites them", async () => {
+  const [ask, backend, ipc] = await Promise.all([
+    read("../src/pages/knowledge/workbench/WorkbenchAsk.tsx"),
+    read("../electron/main/knowledge-ask.ts"),
+    read("../electron/main/ipc/knowledge-ipc.ts"),
+  ]);
+  assert.match(backend, /knowledge\.search/);
+  assert.match(backend, /completeOneShot/);
+  assert.match(backend, /maxOutputTokens/);
+  // The prompt fixes the citation grammar and forbids inventing numbers.
+  assert.match(backend, /square brackets/);
+  assert.match(backend, /never add facts from outside/);
+  assert.match(backend, /Never cite a number that is not listed/);
+  assert.match(backend, /NO_MODEL/);
+  // A whitespace-free CJK question falls back to shorter index terms.
+  assert.match(backend, /function fallbackTerms/);
+  assert.match(backend, /if \(hits\.length === 0\)/);
+  assert.match(ipc, /askKnowledgeLibrary/);
+  assert.match(ipc, /knowledgeRecordAsk/);
+  assert.match(ask, /api\.knowledgeAsk/);
+  assert.match(ask, /api\.knowledgeRecordAsk/);
+  assert.match(ask, /onOpenDocument\(source\.documentId\)/);
+  // A failed answer must not be counted as an ask.
+  assert.doesNotMatch(ask, /catch \(error\)[\s\S]{0,200}knowledgeRecordAsk/);
+});
+
+test("wiki and graph are derived from stored bodies, never persisted", async () => {
+  const [wiki, graph, api] = await Promise.all([
+    read("../src/pages/knowledge/workbench/WorkbenchWiki.tsx"),
+    read("../src/pages/knowledge/workbench/WorkbenchGraph.tsx"),
+    read("../src/lib/api.ts"),
+  ]);
+  assert.match(wiki, /api\.knowledgeWiki/);
+  assert.match(wiki, /heading\.level/);
+  assert.match(graph, /\.knowledgeGraph\(library\.id\)/);
+  // Both read through the new RPCs; neither writes a new table.
+  assert.match(api, /knowledgeWiki: \(libraryId: string\)/);
+  assert.match(api, /knowledgeGraph: \(libraryId: string\)/);
+  assert.doesNotMatch(api, /knowledgeSaveWiki|knowledgeRebuildWiki/);
 });
 
 test("the catalog groups documents by their source folder", async () => {
@@ -86,7 +128,11 @@ test("every locale carries the workbench catalog", async () => {
     for (const pattern of [
       /^      tabs: \{/m,
       /^        ask:/m,
-      /^      phase: \{/m,
+      /^      ask: \{/m,
+      /^      wiki: \{/m,
+      /^      graph: \{/m,
+      /^        emptyTitle:/m,
+      /^        legendTopic:/m,
       /^      kind: \{/m,
       /^        office:/m,
       /^      hero: \{/m,

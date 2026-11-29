@@ -5,18 +5,22 @@ import type {
   AgentApplication,
   AgentApplicationCreateInput,
   AgentApplicationUpdateInput,
+  KnowledgeAskInput,
+  KnowledgeAskResult,
   KnowledgeCreateLibraryInput,
   KnowledgeActivityListResult,
   KnowledgeActivityTrendResult,
   KnowledgeDocument,
   KnowledgeDocumentContent,
   KnowledgeDocumentPreview,
+  KnowledgeGraphResult,
   KnowledgeImportFilesResult,
   KnowledgeIndexResult,
   KnowledgeLibrary,
   KnowledgeSearchInput,
   KnowledgeSearchResult,
   KnowledgeUpdateLibraryInput,
+  KnowledgeWikiResult,
 } from "@trail/shared";
 import type {
   ConfigSyncTestInput,
@@ -833,6 +837,18 @@ export const api = {
       IPC.invoke.knowledgeSearch,
       input,
     ),
+  /** Grounded answer: retrieval in host-core, one completion in main. */
+  knowledgeAsk: (input: KnowledgeAskInput) =>
+    invoke<KnowledgeAskResult>(IPC.invoke.knowledgeAsk, input),
+  /** Records the question in the library activity trail. */
+  knowledgeRecordAsk: (input: { libraryId: string; question: string }) =>
+    invoke<{ recorded: boolean }>(IPC.invoke.knowledgeRecordAsk, input),
+  /** Folder pages derived from stored bodies; recomputed on every read. */
+  knowledgeWiki: (libraryId: string) =>
+    invoke<KnowledgeWikiResult>(IPC.invoke.knowledgeWiki, libraryId),
+  /** Document/folder graph with link and shared-title edges. */
+  knowledgeGraph: (libraryId: string) =>
+    invoke<KnowledgeGraphResult>(IPC.invoke.knowledgeGraph, libraryId),
   knowledgeIndexLibrary: (libraryId: string) =>
     invoke<KnowledgeIndexResult>(IPC.invoke.knowledgeIndexLibrary, libraryId),
   knowledgeListActivities: (input?: { libraryId?: string; limit?: number }) =>

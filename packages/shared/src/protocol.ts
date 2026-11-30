@@ -274,6 +274,17 @@ export const IPC = {
     knowledgeSupportedExtensions: "pi-desktop/knowledge/supportedExtensions",
     knowledgeListActivities: "pi-desktop/knowledge/listActivities",
     knowledgeActivityTrend: "pi-desktop/knowledge/activityTrend",
+    // Vector models (schema v31): cloud endpoints and local ONNX checkpoints
+    // share one settings surface. `prepare` downloads/loads a local checkpoint
+    // and streams `embeddingModelProgress`.
+    embeddingModelsList: "pi-desktop/embeddingModels/list",
+    embeddingModelsCreate: "pi-desktop/embeddingModels/create",
+    embeddingModelsUpdate: "pi-desktop/embeddingModels/update",
+    embeddingModelsDelete: "pi-desktop/embeddingModels/delete",
+    embeddingModelsSetDefault: "pi-desktop/embeddingModels/setDefault",
+    embeddingModelsPrepare: "pi-desktop/embeddingModels/prepare",
+    embeddingModelsProbe: "pi-desktop/embeddingModels/probe",
+    embeddingModelsPickDirectory: "pi-desktop/embeddingModels/pickDirectory",
     // Agent applications (schema v28). Folder entries are picked in main.
     agentAppsList: "pi-desktop/apps/list",
     agentAppsCreate: "pi-desktop/apps/create",
@@ -554,6 +565,8 @@ export const IPC = {
     plansChanged: "pi-desktop/plans/event/changed",
     todosChanged: "pi-desktop/todos/event/changed",
     providersOauth: "pi-desktop/providers/oauth/event",
+    /** Local embedding checkpoint download/load progress. */
+    embeddingModelProgress: "pi-desktop/embeddingModels/event/progress",
     mcpOauth: "pi-desktop/mcp/oauth/event",
     updatesState: "pi-desktop/updates/event/state",
     voiceStateChanged: "pi-desktop/voice/event/stateChanged",

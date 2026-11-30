@@ -5,6 +5,12 @@ import type {
   AgentApplication,
   AgentApplicationCreateInput,
   AgentApplicationUpdateInput,
+  EmbeddingModel,
+  EmbeddingModelInput,
+  EmbeddingModelListResult,
+  EmbeddingModelProgress,
+  EmbeddingModelUpdateInput,
+  EmbeddingProbeResult,
   KnowledgeCreateLibraryInput,
   KnowledgeActivityListResult,
   KnowledgeActivityTrendResult,
@@ -835,6 +841,24 @@ export const api = {
     ),
   knowledgeIndexLibrary: (libraryId: string) =>
     invoke<KnowledgeIndexResult>(IPC.invoke.knowledgeIndexLibrary, libraryId),
+  // ---- Vector models -----------------------------------------------------
+  embeddingModelsList: () =>
+    invoke<EmbeddingModelListResult>(IPC.invoke.embeddingModelsList),
+  embeddingModelsCreate: (input: EmbeddingModelInput) =>
+    invoke<{ model: EmbeddingModel }>(IPC.invoke.embeddingModelsCreate, input),
+  embeddingModelsUpdate: (input: EmbeddingModelUpdateInput) =>
+    invoke<{ model: EmbeddingModel }>(IPC.invoke.embeddingModelsUpdate, input),
+  embeddingModelsDelete: (id: string) =>
+    invoke<{ removed: boolean }>(IPC.invoke.embeddingModelsDelete, id),
+  embeddingModelsSetDefault: (id: string) =>
+    invoke<{ id: string }>(IPC.invoke.embeddingModelsSetDefault, id),
+  /** Downloads/loads a local checkpoint, or probes a cloud endpoint. */
+  embeddingModelsPrepare: (id: string) =>
+    invoke<EmbeddingProbeResult>(IPC.invoke.embeddingModelsPrepare, { id }),
+  embeddingModelsProbe: (id: string) =>
+    invoke<EmbeddingProbeResult>(IPC.invoke.embeddingModelsProbe, id),
+  embeddingModelsPickDirectory: () =>
+    invoke<string | null>(IPC.invoke.embeddingModelsPickDirectory),
   knowledgeListActivities: (input?: { libraryId?: string; limit?: number }) =>
     invoke<KnowledgeActivityListResult>(IPC.invoke.knowledgeListActivities, input ?? {}),
   knowledgeActivityTrend: (input?: { days?: number }) =>
@@ -2103,6 +2127,12 @@ export const api = {
     if (!window.piDesktop?.on) return () => undefined;
     return window.piDesktop.on(IPC.event.providersOauth, (payload) =>
       listener(payload as OAuthLoginEvent),
+    );
+  },
+  onEmbeddingModelProgress: (listener: (event: EmbeddingModelProgress) => void) => {
+    if (!window.piDesktop?.on) return () => undefined;
+    return window.piDesktop.on(IPC.event.embeddingModelProgress, (payload) =>
+      listener(payload as EmbeddingModelProgress),
     );
   },
   onMcpOAuth: (listener: (event: McpOAuthLoginEvent) => void) => {

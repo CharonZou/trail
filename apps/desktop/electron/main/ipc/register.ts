@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { dialog, shell, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from "electron";
+import { app, dialog, shell, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from "electron";
 import { err, ErrorCodes, IPC, ok, type LifecycleDialogChoice, type Result } from "@trail/shared";
 import type { AgentHostBridge } from "../agent-host-bridge";
 import type { AgentSidecar } from "../agent-sidecar";
@@ -21,6 +21,8 @@ import { registerJevIpc } from "./jev-ipc";
 import { registerProviderIpc } from "./provider-ipc";
 import { registerScheduledIpc } from "./scheduled-ipc";
 import { registerKnowledgeIpc } from "./knowledge-ipc";
+import { registerEmbeddingModelsIpc } from "./embedding-models-ipc";
+import { EmbeddingService } from "../embedding-service";
 import { registerAgentAppsIpc } from "./agent-apps-ipc";
 import { registerSessionIpc } from "./session-ipc";
 import { registerSettingsIpc } from "./settings-ipc";
@@ -405,7 +407,23 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
       return handler(...args);
     },
   });
-  registerKnowledgeIpc({ registrar, getHost, getMainWindow });
+  const embeddingService = new EmbeddingService(
+    join(app.getPath("userData"), "embedding-models"),
+    (progress) => {
+      getMainWindow()?.webContents.send(
+        IPC.event.embeddingModelProgress,
+        progress,
+      );
+    },
+  );
+  app.once("will-quit", () => embeddingService.dispose());
+  const embeddingOps = registerEmbeddingModelsIpc({
+    registrar,
+    getHost,
+    getMainWindow,
+    service: embeddingService,
+  });
+  registerKnowledgeIpc({ registrar, getHost, getMainWindow, embedding: embeddingOps });
   registerAgentAppsIpc({ registrar, getHost, getMainWindow });
   registerWorkspaceIpc({
     registrar,

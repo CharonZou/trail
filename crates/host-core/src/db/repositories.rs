@@ -228,6 +228,9 @@ impl Database {
             29 => {
                 // No-op here; the v29 to v30 step runs in the post-match chain.
             }
+            30 => {
+                // No-op here; the v30 to v31 step runs in the post-match chain.
+            }
             legacy @ 1..=6 => {
                 let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
                 drop(conn);
@@ -302,6 +305,10 @@ impl Database {
         }
         if migrated_version == 29 {
             migrate_v29_to_v30(&conn, path)?;
+            migrated_version = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        }
+        if migrated_version == 30 {
+            migrate_v30_to_v31(&conn, path)?;
         }
         let db = Self { conn, data_dir };
         db.boot_maintenance()?;

@@ -26,4 +26,5 @@ export * from "./types/remote-host.js";
 export * from "./types/config-sync.js";
 export * from "./types/live-voice.js";
 export * from "./types/knowledge.js";
+export * from "./types/embedding-models.js";
 export * from "./types/agent-apps.js";

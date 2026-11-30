@@ -9,6 +9,8 @@ export type KnowledgeLibrary = {
   id: string;
   name: string;
   description: string;
+  /** Row in `embedding_models`; legacy libraries keep the pair below. */
+  embeddingModelId: string | null;
   embeddingProviderId: string | null;
   embeddingModel: string | null;
   semanticEnabled: boolean;
@@ -164,6 +166,8 @@ export type KnowledgeIndexResult = {
 export type KnowledgeCreateLibraryInput = {
   name: string;
   description?: string;
+  /** `embedding_models` row (schema v31). Preferred over the legacy pair. */
+  embeddingModelId?: string | null;
   embeddingProviderId?: string | null;
   embeddingModel?: string | null;
   semanticEnabled?: boolean;
@@ -173,6 +177,7 @@ export type KnowledgeUpdateLibraryInput = {
   id: string;
   name?: string;
   description?: string;
+  embeddingModelId?: string | null;
   embeddingProviderId?: string | null;
   embeddingModel?: string | null;
   semanticEnabled?: boolean;

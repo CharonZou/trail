@@ -849,6 +849,38 @@ against a live host, and replaying one after the final row would be wrong.
   See provider-config schema for the conservative refresh and consumer rules.
 - `providers.testConnection`
 
+### Vector models (ADR 0339)
+
+`embedding_models` is a separate settings table rather than a provider row, so
+an embedding endpoint never appears in the chat-model picker.
+
+- `embeddingModels.list` — `{ models }`; each row exposes kind (`cloud` /
+  `local`), endpoint or checkpoint, `dimension`, `isDefault`, and `hasSecret`
+  (the key itself is never returned)
+- `embeddingModels.create` / `embeddingModels.update` — create returns
+  `{ model }`; `kind` is immutable once written, and a cloud row either stores
+  its own key or references a provider. Changing the wire model id, repo, or
+  local path clears the vectors that model produced
+- `embeddingModels.delete({ id })` — refused with an `invalid` error naming
+  the library count while a knowledge library binds the row; the host never
+  silently rebinds
+- `embeddingModels.setDefault({ id })` — at most one default row
+- `embeddingModels.probe({ id })` — one real cloud request; local rows return
+  `LOCAL_EMBEDDING_MODEL` because the checkpoint runs in the desktop runtime
+- `embeddingModels.recordDimension({ id, dimension })` — called by Main after a
+  local checkpoint loads, so the stored width matches the weights
+
+Desktop orchestrates local checkpoints. Host-core exposes the chunk bookkeeping
+so Main can embed outside it:
+
+- `knowledge.pendingChunks({ libraryId, limit })` — chunks of that library that
+  still lack a vector
+- `knowledge.storeChunkEmbeddings({ libraryId, vectors: [{ chunkId, vector }] })`
+  — writes the vectors and their width in one transaction
+- `knowledge.indexLibrary` / `knowledge.search` accept `queryVector` for a
+  library bound to a local model; without one, a local-bound library returns
+  `LOCAL_EMBEDDING_MODEL`
+
 ### Agent capabilities (skills, subagents, MCP servers)
 - `skills.list` / `skills.active` / `skills.read` / `skills.create` /
   `skills.update` / `skills.remove` / `skills.import` /

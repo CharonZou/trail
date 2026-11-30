@@ -577,9 +577,21 @@ per-model ranking in place.
 
 ### Model configuration (`agent` tab)
 - The model configuration page groups its sections in this order: **AI
-  services** (including model-catalog status and refresh), **Jev**, then the
-  image-generation model selector. The sections use one consistent vertical
-  spacing rhythm.
+  services** (including model-catalog status and refresh), **Vector models**,
+  **Jev**, then the image-generation model selector. The sections use one
+  consistent vertical spacing rhythm.
+- **Vector models** (ADR 0339) owns embedding settings for knowledge libraries:
+  - the card lists cloud endpoints and local checkpoints in one panel. A row
+    shows the name, kind, endpoint or checkpoint, vector width, and a Default
+    badge; actions are prepare/probe, make default, edit, and a two-step delete.
+  - Add opens one dialog with a Cloud / Local switch. Cloud asks for a base URL,
+    model id, and key (the key field is left blank to keep the stored key on
+    edit). Local offers ten one-click presets, a custom Hugging Face repository,
+    or a local directory picked in Main, plus a precision choice.
+  - Saving a local model starts its download/load immediately and streams
+    progress in the row; a failed load reports the reason there. A cloud row is
+    probed with one real request so the reported width is measured, not assumed.
+  - Deletion is refused while a knowledge library still binds the row.
 - **Defaults** card: a compact settings row shows the provider name and exact
   model ID beneath the Default model label. A quiet Change action opens the
   picker without duplicating the current value. The picker groups model-level

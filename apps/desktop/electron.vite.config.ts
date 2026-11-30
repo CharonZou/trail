@@ -106,12 +106,19 @@ export default defineConfig({
           "jiti/static",
           "@picovoice/pvrecorder-node",
           "transcribe-cpp",
+          // ONNX inference runs in a worker thread and must resolve the real
+          // package (it loads native binaries relative to its own directory).
+          "@huggingface/transformers",
+          "onnxruntime-node",
         ],
         input: {
           index: resolve(__dirname, "electron/main/entry.ts"),
           // Forked per plugin by PluginRuntime (ADR 0008); must stay a
           // standalone entry so utilityProcess can point at a real file.
           "plugin-host-process": resolve(__dirname, "electron/main/plugin-host-process.mjs"),
+          // Local embedding inference; must stay standalone so a worker thread
+          // can load it without pulling in the whole Main bundle.
+          "embedding-worker": resolve(__dirname, "electron/main/embedding-worker.ts"),
         },
       },
     },

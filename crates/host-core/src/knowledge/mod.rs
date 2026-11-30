@@ -89,6 +89,9 @@ pub struct KnowledgeLibrary {
     pub description: String,
     pub embedding_provider_id: Option<String>,
     pub embedding_model: Option<String>,
+    /// Row in `embedding_models` (schema v31). Libraries created before v31
+    /// keep the provider + model pair instead.
+    pub embedding_model_id: Option<String>,
     pub semantic_enabled: bool,
     /// Searchable documents (`status = 'ready'`).
     pub document_count: i64,
@@ -128,6 +131,12 @@ pub struct KnowledgeDocument {
     pub error_code: Option<String>,
     pub error_message: Option<String>,
     pub chunk_count: i64,
+    /// `ready` once the extracted body is stored; `legacy` rows are backfilled on
+    /// first read (schema v30); `failed` when extraction produced nothing.
+    pub content_state: String,
+    /// `markdown | text | pdf-text | office-text` — drives reader affordances.
+    pub content_kind: String,
+    pub char_count: i64,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -177,6 +186,9 @@ pub async fn handle(
     method: &str,
     params: &Value,
 ) -> Result<Value, KnowledgeError> {
+    if method.starts_with("embeddingModels.") {
+        return embedding_models::handle(state, method, params).await;
+    }
     match method {
         "knowledge.listLibraries" => {
             let st = state.lock().await;
@@ -202,6 +214,14 @@ pub async fn handle(
             let st = state.lock().await;
             documents::get_document(&st.db, params)
         }
+        "knowledge.getDocumentContent" => {
+            let st = state.lock().await;
+            documents::get_document_content(&st.db, params)
+        }
+        "knowledge.saveDocumentContent" => {
+            let st = state.lock().await;
+            documents::save_document_content(&st.db, params)
+        }
         "knowledge.importFiles" => {
             let st = state.lock().await;
             documents::import_files(&st.db, params)
@@ -216,6 +236,8 @@ pub async fn handle(
         }
         "knowledge.search" => retrieval::search(state, params).await,
         "knowledge.indexLibrary" => index_library(state, params).await,
+        "knowledge.pendingChunks" => retrieval::pending_chunks(state, params).await,
+        "knowledge.storeChunkEmbeddings" => retrieval::store_chunk_embeddings(state, params).await,
         "knowledge.listActivities" => {
             let st = state.lock().await;
             list_activities(&st.db, params)
@@ -291,7 +313,8 @@ fn get_library_row(db: &Database, id: &str) -> Result<KnowledgeLibrary, Knowledg
                       WHERE l.semantic_enabled = 1
                         AND d.library_id = l.id AND d.status = 'ready'
                         AND EXISTS (SELECT 1 FROM knowledge_chunks c
-                                     WHERE c.document_id = d.id AND c.embedding IS NULL))
+                                     WHERE c.document_id = d.id AND c.embedding IS NULL)),
+                    l.embedding_model_id
              FROM knowledge_libraries l WHERE l.id = ?1",
         )?
         .query_row(params![id], |row| {
@@ -310,6 +333,7 @@ fn get_library_row(db: &Database, id: &str) -> Result<KnowledgeLibrary, Knowledg
                 document_total: row.get(11)?,
                 failed_document_count: row.get(12)?,
                 vector_pending_document_count: row.get(13)?,
+                embedding_model_id: row.get(14)?,
             })
         })
         .optional()?
@@ -329,7 +353,8 @@ fn list_libraries(db: &Database) -> Result<Value, KnowledgeError> {
                   WHERE l.semantic_enabled = 1
                     AND d.library_id = l.id AND d.status = 'ready'
                     AND EXISTS (SELECT 1 FROM knowledge_chunks c
-                                 WHERE c.document_id = d.id AND c.embedding IS NULL))
+                                 WHERE c.document_id = d.id AND c.embedding IS NULL)),
+                l.embedding_model_id
          FROM knowledge_libraries l
          ORDER BY l.updated_at DESC, l.name ASC",
     )?;
@@ -350,6 +375,7 @@ fn list_libraries(db: &Database) -> Result<Value, KnowledgeError> {
                 document_total: row.get(11)?,
                 failed_document_count: row.get(12)?,
                 vector_pending_document_count: row.get(13)?,
+                embedding_model_id: row.get(14)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -481,13 +507,15 @@ fn create_library(
     let description = clamp_description(optional_str(params, "description"))?;
     let provider_id = optional_str(params, "embeddingProviderId");
     let model = optional_str(params, "embeddingModel");
+    let model_id = optional_str(params, "embeddingModelId");
     let semantic = params
         .get("semanticEnabled")
         .and_then(Value::as_bool)
         .unwrap_or(false);
 
-    let (provider_id, model) =
-        validate_embedding_config(db, secrets, provider_id, model, semantic)?;
+    let (model_id, provider_id, model) =
+        validate_embedding_config(db, secrets, model_id, provider_id, model, semantic)?;
+    let semantic = semantic || model_id.is_some();
     let count: i64 =
         db.conn()
             .query_row("SELECT COUNT(*) FROM knowledge_libraries", [], |row| {
@@ -501,9 +529,19 @@ fn create_library(
     let id = uuid::Uuid::new_v4().to_string();
     db.conn().execute(
         "INSERT INTO knowledge_libraries
-           (id, name, description, embedding_provider_id, embedding_model, semantic_enabled, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
-        params![id, name, description, provider_id, model, if semantic { 1i64 } else { 0 }, now],
+           (id, name, description, embedding_provider_id, embedding_model, embedding_model_id,
+            semantic_enabled, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+        params![
+            id,
+            name,
+            description,
+            provider_id,
+            model,
+            model_id,
+            if semantic { 1i64 } else { 0 },
+            now
+        ],
     )?;
     record_activity(db, "base.create", Some(&id), None, &name);
     Ok(json!({ "library": get_library_row(db, &id)? }))
@@ -512,10 +550,21 @@ fn create_library(
 fn validate_embedding_config(
     db: &Database,
     secrets: &crate::secrets::SecretStore,
+    model_id: Option<String>,
     provider_id: Option<String>,
     model: Option<String>,
     semantic: bool,
-) -> Result<(Option<String>, Option<String>), KnowledgeError> {
+) -> Result<(Option<String>, Option<String>, Option<String>), KnowledgeError> {
+    if let Some(model_id) = model_id {
+        let row = embedding_models::get_model(db, &model_id)?
+            .ok_or_else(|| KnowledgeError::not_found("embedding model not found"))?;
+        if row.is_local() {
+            // A local checkpoint has no provider: the desktop runtime loads it.
+            return Ok((Some(model_id), None, Some(row.model)));
+        }
+        embedding_models::cloud_config(db, secrets, &row)?;
+        return Ok((Some(model_id), row.provider_id, Some(row.model)));
+    }
     match (provider_id, model) {
         (None, None) => {
             if semantic {
@@ -523,7 +572,7 @@ fn validate_embedding_config(
                     "semantic search needs an embedding provider and model",
                 ));
             }
-            Ok((None, None))
+            Ok((None, None, None))
         }
         (Some(provider_id), Some(model)) => {
             let provider = providers::get_provider(db, secrets, &provider_id)
@@ -541,7 +590,7 @@ fn validate_embedding_config(
                     "embedding provider must speak the OpenAI-compatible API",
                 ));
             }
-            Ok((Some(provider_id), Some(model)))
+            Ok((None, Some(provider_id), Some(model)))
         }
         _ => Err(KnowledgeError::invalid(
             "embedding provider and model must be set together",
@@ -582,19 +631,28 @@ fn update_library(
         Some(_) => return Err(KnowledgeError::invalid("embeddingModel must be a string")),
         None => current.embedding_model.clone(),
     };
+    let model_id = match params.get("embeddingModelId") {
+        Some(Value::Null) => None,
+        Some(Value::String(value)) if value.trim().is_empty() => None,
+        Some(Value::String(value)) => Some(value.trim().to_string()),
+        Some(_) => return Err(KnowledgeError::invalid("embeddingModelId must be a string")),
+        None => current.embedding_model_id.clone(),
+    };
     let semantic = params
         .get("semanticEnabled")
         .and_then(Value::as_bool)
         .unwrap_or(current.semantic_enabled);
-    let (provider_id, model) =
-        validate_embedding_config(db, secrets, provider_id, model, semantic)?;
+    let (model_id, provider_id, model) =
+        validate_embedding_config(db, secrets, model_id, provider_id, model, semantic)?;
+    let semantic = semantic || model_id.is_some();
 
-    let config_changed =
-        provider_id != current.embedding_provider_id || model != current.embedding_model;
+    let config_changed = model_id != current.embedding_model_id
+        || provider_id != current.embedding_provider_id
+        || model != current.embedding_model;
     db.conn().execute(
         "UPDATE knowledge_libraries
             SET name = ?2, description = ?3, embedding_provider_id = ?4, embedding_model = ?5,
-                semantic_enabled = ?6, updated_at = ?7
+                embedding_model_id = ?6, semantic_enabled = ?7, updated_at = ?8
           WHERE id = ?1",
         params![
             id,
@@ -602,6 +660,7 @@ fn update_library(
             description,
             provider_id,
             model,
+            model_id,
             if semantic { 1i64 } else { 0 },
             now_ms()
         ],
@@ -638,6 +697,7 @@ fn delete_library(db: &Database, params: &Value) -> Result<Value, KnowledgeError
 }
 
 mod documents;
+mod embedding_models;
 mod retrieval;
 
 pub use retrieval::{index_library, search_for_tool};

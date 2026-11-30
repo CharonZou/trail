@@ -1812,6 +1812,12 @@ truncating at a guessed position.
   for the knowledge hub's recent-activity and visit-trend cards (ADR 0338).
   The migration keeps a v28 backup, reuses `knowledge::SCHEMA`, and does not
   rewrite documents, chunks, or vectors.
+- **Schema v31 is additive.** It adds `embedding_models` (cloud rows with a
+  base URL and key, or local ONNX checkpoints) with at most one default row,
+  and `knowledge_libraries.embedding_model_id` (ADR 0339). Existing libraries
+  keep `embedding_provider_id` + `embedding_model`; the migration keeps a v30
+  backup and rewrites no vectors. Changing a model's wire id or local path
+  clears only that model's stored vectors.
 - **Schema v14 is additive.** It adds nullable `sessions.deleted_at`, the
   partial deletion index, and `session_import_origins`. Existing sessions stay
   active and have no origin rows. The migration runs in the same guarded

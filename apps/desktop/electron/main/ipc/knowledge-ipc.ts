@@ -1,12 +1,15 @@
 import { dialog, type BrowserWindow } from "electron";
 import { IPC } from "@trail/shared";
 import type { HostProcess } from "../host-process";
+import type { KnowledgeEmbeddingOps } from "./embedding-models-ipc";
 import type { IpcRegistrar } from "./types";
 
 export type KnowledgeIpcDependencies = {
   registrar: IpcRegistrar;
   getHost: () => HostProcess | null;
   getMainWindow: () => BrowserWindow | null;
+  /** Routes local-checkpoint libraries; cloud libraries stay in host-core. */
+  embedding?: KnowledgeEmbeddingOps;
 };
 
 /**
@@ -41,6 +44,7 @@ export function registerKnowledgeIpc({
   registrar,
   getHost,
   getMainWindow,
+  embedding,
 }: KnowledgeIpcDependencies): void {
   registrar.handle(IPC.invoke.knowledgeListLibraries, async () =>
     requireHost(getHost).call("knowledge.listLibraries"),
@@ -78,6 +82,35 @@ export function registerKnowledgeIpc({
     });
   });
 
+  registrar.handle(IPC.invoke.knowledgeGetDocumentContent, async (input: unknown) => {
+    if (!input || typeof input !== "object") throw new Error("document query required");
+    const { libraryId, documentId } = input as {
+      libraryId?: unknown;
+      documentId?: unknown;
+    };
+    return requireHost(getHost).call("knowledge.getDocumentContent", {
+      libraryId: requireString(libraryId, "libraryId"),
+      documentId: requireString(documentId, "documentId"),
+    });
+  });
+
+  registrar.handle(IPC.invoke.knowledgeSaveDocumentContent, async (input: unknown) => {
+    if (!input || typeof input !== "object") throw new Error("document body required");
+    const { libraryId, documentId, content } = input as {
+      libraryId?: unknown;
+      documentId?: unknown;
+      content?: unknown;
+    };
+    if (typeof content !== "string") throw new Error("content required");
+    // The body is forwarded byte-for-byte: trimming it here would silently
+    // rewrite the user's Markdown before the host rechunks it.
+    return requireHost(getHost).call("knowledge.saveDocumentContent", {
+      libraryId: requireString(libraryId, "libraryId"),
+      documentId: requireString(documentId, "documentId"),
+      content,
+    });
+  });
+
   registrar.handle(IPC.invoke.knowledgeImportFiles, async (libraryId: unknown) => {
     const id = requireString(libraryId, "libraryId");
     const host = requireHost(getHost);
@@ -112,14 +145,17 @@ export function registerKnowledgeIpc({
 
   registrar.handle(IPC.invoke.knowledgeSearch, async (input: unknown) => {
     if (!input || typeof input !== "object") throw new Error("search input required");
+    if (embedding) {
+      return embedding.search(input as { query: string; libraryId?: string });
+    }
     return requireHost(getHost).call("knowledge.search", input);
   });
 
-  registrar.handle(IPC.invoke.knowledgeIndexLibrary, async (libraryId: unknown) =>
-    requireHost(getHost).call("knowledge.indexLibrary", {
-      libraryId: requireString(libraryId, "libraryId"),
-    }),
-  );
+  registrar.handle(IPC.invoke.knowledgeIndexLibrary, async (libraryId: unknown) => {
+    const id = requireString(libraryId, "libraryId");
+    if (embedding) return embedding.indexLibrary(id);
+    return requireHost(getHost).call("knowledge.indexLibrary", { libraryId: id });
+  });
 
   registrar.handle(IPC.invoke.knowledgeSupportedExtensions, async () =>
     requireHost(getHost).call("knowledge.supportedExtensions"),

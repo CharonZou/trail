@@ -1,6 +1,7 @@
 //! Keyword, semantic, and hybrid retrieval over a knowledge library, plus
 //! the tool-facing search entry point and semantic index maintenance.
 
+use super::embedding_models;
 use super::*;
 
 pub(crate) fn parse_mode(params: &Value) -> Result<&'static str, KnowledgeError> {
@@ -57,7 +58,13 @@ pub(crate) async fn search(
     let library_id = optional_str(params, "libraryId");
 
     let mut semantic_error: Option<String> = None;
-    let query_embedding = if mode != "keyword" {
+    let query_embedding = if mode == "keyword" {
+        None
+    } else if let Some(vector) = parse_query_vector(params) {
+        // The desktop computed this vector (local ONNX model). A malformed one
+        // is refused rather than silently treated as a keyword-only search.
+        Some(vector.map_err(|error| error.message))
+    } else {
         match library_id.as_deref() {
             Some(id) => {
                 let config = {
@@ -77,8 +84,6 @@ pub(crate) async fn search(
             }
             None => None,
         }
-    } else {
-        None
     };
 
     let keyword_hits = {
@@ -368,19 +373,51 @@ pub(crate) fn make_snippet(text: &str, query: &str) -> String {
     snippet
 }
 
+pub(crate) fn parse_query_vector(params: &Value) -> Option<Result<Vec<f32>, KnowledgeError>> {
+    let values = params.get("queryVector")?.as_array()?;
+    if values.is_empty() || values.len() > 32_768 {
+        return Some(Err(KnowledgeError::invalid(
+            "query vector has an invalid size",
+        )));
+    }
+    let mut vector = Vec::with_capacity(values.len());
+    for value in values {
+        let Some(number) = value.as_f64() else {
+            return Some(Err(KnowledgeError::invalid(
+                "query vector contains a non-number",
+            )));
+        };
+        if !number.is_finite() {
+            return Some(Err(KnowledgeError::invalid(
+                "query vector contains a non-finite number",
+            )));
+        }
+        vector.push(number as f32);
+    }
+    Some(Ok(vector))
+}
+
 pub(crate) fn embedding_config_for_library(
     db: &Database,
     secrets: &crate::secrets::SecretStore,
     library_id: &str,
 ) -> Result<Option<EmbeddingConfig>, KnowledgeError> {
     let library = get_library_row(db, library_id)?;
+    if !library.semantic_enabled {
+        return Ok(None);
+    }
+    if let Some(model_id) = library.embedding_model_id.as_deref() {
+        let row = embedding_models::get_model(db, model_id)?
+            .ok_or_else(|| KnowledgeError::not_found("embedding model not found"))?;
+        if row.is_local() {
+            return Err(embedding_models::local_model_error());
+        }
+        return embedding_models::cloud_config(db, secrets, &row).map(Some);
+    }
     let (Some(provider_id), Some(model)) = (library.embedding_provider_id, library.embedding_model)
     else {
         return Ok(None);
     };
-    if !library.semantic_enabled {
-        return Ok(None);
-    }
     let provider = providers::get_provider(db, secrets, &provider_id)
         .map_err(|error| KnowledgeError::internal(error.to_string()))?
         .ok_or_else(|| KnowledgeError::not_found("embedding provider not found"))?;
@@ -519,4 +556,139 @@ pub(crate) fn unembedded_count(db: &Database, library_id: &str) -> Result<i64, K
         params![library_id],
         |row| row.get(0),
     )?)
+}
+
+/// The next batch of chunks a desktop-side embedder should vectorize.
+///
+/// Only the desktop runtime can run a local ONNX model, so indexing a local
+/// library is a loop this RPC supports: read the pending batch, embed it, then
+/// hand the vectors back through `store_chunk_embeddings`.
+pub(crate) async fn pending_chunks(
+    state: Arc<Mutex<AppState>>,
+    params: &Value,
+) -> Result<Value, KnowledgeError> {
+    let library_id = library_id_param(params)?;
+    let limit = params
+        .get("limit")
+        .and_then(Value::as_i64)
+        .unwrap_or(EMBED_BATCH as i64)
+        .clamp(1, 64) as usize;
+    let st = state.lock().await;
+    let rows = {
+        let mut statement = st.db.conn().prepare_cached(
+            "SELECT id, document_id, ordinal, text FROM knowledge_chunks
+              WHERE library_id = ?1 AND embedding IS NULL
+              ORDER BY id LIMIT ?2",
+        )?;
+        let mapped = statement.query_map(params![library_id, limit as i64], |row| {
+            Ok(json!({
+                "chunkId": row.get::<_, i64>(0)?,
+                "documentId": row.get::<_, String>(1)?,
+                "ordinal": row.get::<_, i64>(2)?,
+                "text": row.get::<_, String>(3)?,
+            }))
+        })?;
+        mapped.collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    Ok(json!({ "chunks": rows }))
+}
+
+/// Write back vectors the desktop computed for this library.
+///
+/// A chunk id outside the library is refused: the desktop names a batch it
+/// just read, and accepting a foreign id would let one library overwrite
+/// another's vectors. All rows in one call must share a dimension, because a
+/// mixed batch means the model changed mid-index and later search could never
+/// compare the results.
+pub(crate) async fn store_chunk_embeddings(
+    state: Arc<Mutex<AppState>>,
+    params: &Value,
+) -> Result<Value, KnowledgeError> {
+    let library_id = library_id_param(params)?;
+    let entries = params
+        .get("vectors")
+        .and_then(Value::as_array)
+        .ok_or_else(|| KnowledgeError::invalid("vectors required"))?;
+    if entries.is_empty() {
+        return Ok(json!({ "stored": 0 }));
+    }
+    if entries.len() > 128 {
+        return Err(KnowledgeError::invalid("too many vectors in one batch"));
+    }
+    let mut parsed: Vec<(i64, Vec<f32>)> = Vec::with_capacity(entries.len());
+    let mut dimension: Option<usize> = None;
+    for entry in entries {
+        let chunk_id = entry
+            .get("chunkId")
+            .and_then(Value::as_i64)
+            .ok_or_else(|| KnowledgeError::invalid("chunkId required"))?;
+        let raw = entry
+            .get("vector")
+            .and_then(Value::as_array)
+            .ok_or_else(|| KnowledgeError::invalid("vector required"))?;
+        if raw.is_empty() || raw.len() > 32_768 {
+            return Err(KnowledgeError::invalid("vector has an invalid size"));
+        }
+        if let Some(dimension) = dimension {
+            if raw.len() != dimension {
+                return Err(KnowledgeError::invalid(
+                    "vectors in one batch must share a dimension",
+                ));
+            }
+        } else {
+            dimension = Some(raw.len());
+        }
+        let mut vector = Vec::with_capacity(raw.len());
+        for value in raw {
+            let Some(number) = value.as_f64() else {
+                return Err(KnowledgeError::invalid("vector contains a non-number"));
+            };
+            if !number.is_finite() {
+                return Err(KnowledgeError::invalid(
+                    "vector contains a non-finite number",
+                ));
+            }
+            vector.push(number as f32);
+        }
+        parsed.push((chunk_id, vector));
+    }
+    let dimension = dimension.unwrap_or(0);
+    let stored = {
+        let st = state.lock().await;
+        let transaction = st.db.conn().unchecked_transaction()?;
+        let mut stored = 0i64;
+        for (chunk_id, vector) in &parsed {
+            stored += transaction.execute(
+                "UPDATE knowledge_chunks SET embedding = ?3, embedding_dim = ?4
+                      WHERE id = ?1 AND library_id = ?2",
+                params![
+                    chunk_id,
+                    library_id,
+                    embed::vector_to_blob(vector),
+                    vector.len() as i64
+                ],
+            )? as i64;
+        }
+        // Remember the model's dimension for the settings row; a probe would
+        // otherwise have to load the checkpoint again to know it.
+        if let Some(model_id) = library_model_id(&st.db, &library_id)? {
+            transaction.execute(
+                "UPDATE embedding_models SET dimension = ?2, updated_at = ?3
+                  WHERE id = ?1 AND (dimension IS NULL OR dimension != ?2)",
+                params![model_id, dimension as i64, crate::db::now_ms()],
+            )?;
+        }
+        transaction.commit()?;
+        stored
+    };
+    Ok(json!({ "stored": stored }))
+}
+
+fn library_model_id(db: &Database, library_id: &str) -> Result<Option<String>, KnowledgeError> {
+    Ok(db
+        .conn()
+        .prepare_cached("SELECT embedding_model_id FROM knowledge_libraries WHERE id = ?1")?
+        .query_row(params![library_id], |row| row.get::<_, Option<String>>(0))
+        .optional()?
+        .flatten())
 }

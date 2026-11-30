@@ -1,4 +1,4 @@
--- Knowledge libraries, documents and chunks (schema v28).
+-- Knowledge libraries, documents and chunks (schema v28; document body v30).
 --
 -- `knowledge_chunks_fts` is an external-content FTS5 index over
 -- `knowledge_chunks.text`. The `trigram` tokenizer is deliberate: the default
@@ -13,11 +13,38 @@ CREATE TABLE IF NOT EXISTS knowledge_libraries (
   -- semantic search and hybrid fusion light up once an index pass succeeds.
   embedding_provider_id TEXT,
   embedding_model       TEXT,
+  -- v31: the row in `embedding_models` this library embeds with. Older rows
+  -- keep `embedding_provider_id` + `embedding_model` and stay readable.
+  embedding_model_id    TEXT,
   semantic_enabled      INTEGER NOT NULL DEFAULT 0
                         CHECK (semantic_enabled IN (0, 1)),
   created_at            INTEGER NOT NULL,
   updated_at            INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS embedding_models (
+  id            TEXT PRIMARY KEY NOT NULL,
+  name          TEXT NOT NULL,
+  kind          TEXT NOT NULL CHECK (kind IN ('cloud', 'local')),
+  -- Cloud rows: either `provider_id` (reuse a configured service) or a
+  -- standalone base_url + secret_ref.
+  provider_id   TEXT,
+  base_url      TEXT,
+  model         TEXT NOT NULL,
+  dimension     INTEGER,
+  secret_ref    TEXT,
+  headers_json  TEXT NOT NULL DEFAULT '{}',
+  -- Local rows: a Hugging Face repository or an absolute directory the user
+  -- already downloaded.
+  repo_id       TEXT,
+  local_path    TEXT,
+  dtype         TEXT,
+  is_default    INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_embedding_models_one_default
+  ON embedding_models(is_default) WHERE is_default = 1;
 
 CREATE TABLE IF NOT EXISTS knowledge_documents (
   id            TEXT PRIMARY KEY NOT NULL,
@@ -34,6 +61,18 @@ CREATE TABLE IF NOT EXISTS knowledge_documents (
   error_message TEXT,
   chunk_count   INTEGER NOT NULL DEFAULT 0,
   content_hash  TEXT NOT NULL,
+  -- Full extracted body (schema v30). Chunks are a search index; they overlap and
+  -- are hard-split, so they are not a readable document. `content_md` keeps the
+  -- source text (Markdown preserved for `.md`) so the reader and future wiki /
+  -- link features can render the real document instead of gluing chunks.
+  content_md    TEXT NOT NULL DEFAULT '',
+  -- `ready` once content_md was written; `legacy` for rows imported before v30,
+  -- whose body is backfilled on first open; `failed` when extraction failed.
+  content_state TEXT NOT NULL DEFAULT 'legacy'
+                CHECK (content_state IN ('legacy', 'ready', 'failed')),
+  content_kind  TEXT NOT NULL DEFAULT 'text'
+                CHECK (content_kind IN ('markdown', 'text', 'pdf-text', 'office-text')),
+  char_count    INTEGER NOT NULL DEFAULT 0,
   created_at    INTEGER NOT NULL,
   updated_at    INTEGER NOT NULL
 );

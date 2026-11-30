@@ -5,10 +5,17 @@ import type {
   AgentApplication,
   AgentApplicationCreateInput,
   AgentApplicationUpdateInput,
+  EmbeddingModel,
+  EmbeddingModelInput,
+  EmbeddingModelListResult,
+  EmbeddingModelProgress,
+  EmbeddingModelUpdateInput,
+  EmbeddingProbeResult,
   KnowledgeCreateLibraryInput,
   KnowledgeActivityListResult,
   KnowledgeActivityTrendResult,
   KnowledgeDocument,
+  KnowledgeDocumentContent,
   KnowledgeDocumentPreview,
   KnowledgeImportFilesResult,
   KnowledgeIndexResult,
@@ -807,6 +814,19 @@ export const api = {
     ),
   knowledgeGetDocument: (input: { libraryId: string; documentId: string }) =>
     invoke<KnowledgeDocumentPreview>(IPC.invoke.knowledgeGetDocument, input),
+  /** The stored body, backfilled on first read for pre-v30 rows. */
+  knowledgeGetDocumentContent: (input: { libraryId: string; documentId: string }) =>
+    invoke<KnowledgeDocumentContent>(IPC.invoke.knowledgeGetDocumentContent, input),
+  /** Rewrites a Markdown/text body and rechunks it in one host transaction. */
+  knowledgeSaveDocumentContent: (input: {
+    libraryId: string;
+    documentId: string;
+    content: string;
+  }) =>
+    invoke<{ document: KnowledgeDocument }>(
+      IPC.invoke.knowledgeSaveDocumentContent,
+      input,
+    ),
   /** Opens the native file picker in main and imports the chosen files. */
   knowledgeImportFiles: (libraryId: string) =>
     invoke<KnowledgeImportFilesResult>(IPC.invoke.knowledgeImportFiles, libraryId),
@@ -821,6 +841,24 @@ export const api = {
     ),
   knowledgeIndexLibrary: (libraryId: string) =>
     invoke<KnowledgeIndexResult>(IPC.invoke.knowledgeIndexLibrary, libraryId),
+  // ---- Vector models -----------------------------------------------------
+  embeddingModelsList: () =>
+    invoke<EmbeddingModelListResult>(IPC.invoke.embeddingModelsList),
+  embeddingModelsCreate: (input: EmbeddingModelInput) =>
+    invoke<{ model: EmbeddingModel }>(IPC.invoke.embeddingModelsCreate, input),
+  embeddingModelsUpdate: (input: EmbeddingModelUpdateInput) =>
+    invoke<{ model: EmbeddingModel }>(IPC.invoke.embeddingModelsUpdate, input),
+  embeddingModelsDelete: (id: string) =>
+    invoke<{ removed: boolean }>(IPC.invoke.embeddingModelsDelete, id),
+  embeddingModelsSetDefault: (id: string) =>
+    invoke<{ id: string }>(IPC.invoke.embeddingModelsSetDefault, id),
+  /** Downloads/loads a local checkpoint, or probes a cloud endpoint. */
+  embeddingModelsPrepare: (id: string) =>
+    invoke<EmbeddingProbeResult>(IPC.invoke.embeddingModelsPrepare, { id }),
+  embeddingModelsProbe: (id: string) =>
+    invoke<EmbeddingProbeResult>(IPC.invoke.embeddingModelsProbe, id),
+  embeddingModelsPickDirectory: () =>
+    invoke<string | null>(IPC.invoke.embeddingModelsPickDirectory),
   knowledgeListActivities: (input?: { libraryId?: string; limit?: number }) =>
     invoke<KnowledgeActivityListResult>(IPC.invoke.knowledgeListActivities, input ?? {}),
   knowledgeActivityTrend: (input?: { days?: number }) =>
@@ -2089,6 +2127,12 @@ export const api = {
     if (!window.piDesktop?.on) return () => undefined;
     return window.piDesktop.on(IPC.event.providersOauth, (payload) =>
       listener(payload as OAuthLoginEvent),
+    );
+  },
+  onEmbeddingModelProgress: (listener: (event: EmbeddingModelProgress) => void) => {
+    if (!window.piDesktop?.on) return () => undefined;
+    return window.piDesktop.on(IPC.event.embeddingModelProgress, (payload) =>
+      listener(payload as EmbeddingModelProgress),
     );
   },
   onMcpOAuth: (listener: (event: McpOAuthLoginEvent) => void) => {

@@ -41,6 +41,7 @@ import { VendorAccountDialog, type VendorAccountForm } from "./VendorAccountDial
 import { ModelConfigImportPanel } from "../../features/settings/imports/ModelConfigImportPanel";
 import { ImportToggleButton } from "../../features/settings/import-workbench";
 import { JevSettingsCard } from "./JevSettingsCard";
+import { VectorModelSettings } from "./VectorModelSettings";
 import { JEV_SERVICE } from "./service-catalog";
 import { isPluginCatalogSetupForProvider } from "./provider-setup-mode";
 
@@ -536,6 +537,8 @@ export function ModelConfigPage() {
           </span>
         </Button>
       </div>
+
+      <VectorModelSettings />
 
       <JevSettingsCard
         settings={settings}

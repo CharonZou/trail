@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
+  EmbeddingModel,
   KnowledgeActivity,
   KnowledgeDocument,
   KnowledgeImportOutcome,
@@ -9,28 +10,26 @@ import type {
 } from "@trail/shared";
 import { api } from "../lib/api";
 import { OverlayBackdrop } from "../components/OverlayBackdrop";
-import { Button, Input, Select, Textarea, portalOverlay } from "../components/ui";
+import { Button, Input, Select, Textarea, cx, portalOverlay } from "../components/ui";
 import { useAppStore } from "../stores/app-store";
 import {
   KnowledgeHub,
   type KnowledgeAssistantAction,
 } from "./knowledge/KnowledgeHub";
-import { KnowledgeLibraryDetail } from "./knowledge/KnowledgeLibraryDetail";
+import { KnowledgeWorkbench } from "./knowledge/workbench/KnowledgeWorkbench";
 
 type LibraryDraft = {
   name: string;
   description: string;
   semanticEnabled: boolean;
-  embeddingProviderId: string;
-  embeddingModel: string;
+  embeddingModelId: string;
 };
 
 const EMPTY_DRAFT: LibraryDraft = {
   name: "",
   description: "",
   semanticEnabled: false,
-  embeddingProviderId: "",
-  embeddingModel: "",
+  embeddingModelId: "",
 };
 
 type DetailIntent = {
@@ -64,8 +63,7 @@ export function KnowledgePage() {
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteTitle, setNoteTitle] = useState("");
   const [noteText, setNoteText] = useState("");
-  const [providers, setProviders] = useState<Array<{ id: string; label: string }>>([]);
-  const selectedRef = useRef<string | null>(null);
+  const [embeddingModels, setEmbeddingModels] = useState<EmbeddingModel[]>([]);  const selectedRef = useRef<string | null>(null);
 
   selectedRef.current = selectedId;
   const selected = useMemo(
@@ -121,17 +119,12 @@ export function KnowledgePage() {
   useEffect(() => {
     let cancelled = false;
     void api
-      .listProviders()
+      .embeddingModelsList()
       .then((result) => {
         if (cancelled) return;
-        const rows = (result.providers ?? []) as Array<{ id?: string; name?: string }>;
-        setProviders(
-          rows
-            .filter((row): row is { id: string; name?: string } => Boolean(row.id))
-            .map((row) => ({ id: row.id, label: row.name ?? row.id })),
-        );
+        setEmbeddingModels(result.models);
       })
-      .catch(() => setProviders([]));
+      .catch(() => setEmbeddingModels([]));
     return () => {
       cancelled = true;
     };
@@ -164,9 +157,8 @@ export function KnowledgePage() {
       const result = await api.knowledgeCreateLibrary({
         name,
         description: draft.description.trim(),
-        semanticEnabled: draft.semanticEnabled,
-        embeddingProviderId: draft.embeddingProviderId || null,
-        embeddingModel: draft.embeddingModel.trim() || null,
+        semanticEnabled: draft.semanticEnabled && !!draft.embeddingModelId,
+        embeddingModelId: draft.embeddingModelId || null,
       });
       setDraft(null);
       setLibraries((current) => [...current, result.library]);
@@ -310,12 +302,13 @@ export function KnowledgePage() {
 
   return (
     <div className="route-scroll">
-      <div className="page-frame knowledge-page">
+      <div className={cx("page-frame", "knowledge-page", selected && "is-workbench")}>
         {selected ? (
-          <KnowledgeLibraryDetail
+          <KnowledgeWorkbench
             key={selected.id}
             library={selected}
             documents={documents}
+            activities={activities}
             loading={documentsLoading}
             busy={busy}
             autoFocusSearch={detailIntent.autoFocusSearch}
@@ -326,7 +319,12 @@ export function KnowledgePage() {
             onIndex={() => void runIndex(selected)}
             onDeleteLibrary={() => void deleteLibrary(selected)}
             onDeleteDocument={(document) => void deleteDocument(document)}
-            onSearchFinished={refreshActivities}
+            onDocumentUpdated={(document) =>
+              setDocuments((current) =>
+                current.map((row) => (row.id === document.id ? document : row)),
+              )
+            }
+            onSaveFinished={refreshActivities}
           />
         ) : (
           <KnowledgeHub
@@ -390,31 +388,28 @@ export function KnowledgePage() {
                 {draft.semanticEnabled ? (
                   <div className="knowledge-field-row">
                     <label className="knowledge-field">
-                      <span>{t("knowledge.provider")}</span>
+                      <span>{t("knowledge.vectorModel")}</span>
                       <Select
-                        value={draft.embeddingProviderId}
+                        value={draft.embeddingModelId}
                         onChange={(event) =>
-                          setDraft({ ...draft, embeddingProviderId: event.target.value })
+                          setDraft({ ...draft, embeddingModelId: event.target.value })
                         }
                       >
-                        <option value="">{t("knowledge.providerDefault")}</option>
-                        {providers.map((provider) => (
-                          <option key={provider.id} value={provider.id}>
-                            {provider.label}
+                        <option value="">{t("knowledge.vectorModelNone")}</option>
+                        {embeddingModels.map((model) => (
+                          <option key={model.id} value={model.id}>
+                            {model.name} · {model.kind === "local"
+                              ? t("settings.embeddingKindLocal")
+                              : t("settings.embeddingKindCloud")}
                           </option>
                         ))}
                       </Select>
                     </label>
-                    <label className="knowledge-field">
-                      <span>{t("knowledge.model")}</span>
-                      <Input
-                        value={draft.embeddingModel}
-                        placeholder={t("knowledge.modelPlaceholder")}
-                        onChange={(event) =>
-                          setDraft({ ...draft, embeddingModel: event.target.value })
-                        }
-                      />
-                    </label>
+                    {embeddingModels.length === 0 ? (
+                      <span className="knowledge-field-hint">
+                        {t("knowledge.vectorModelEmpty")}
+                      </span>
+                    ) : null}
                   </div>
                 ) : null}
                 <div className="knowledge-modal-actions">

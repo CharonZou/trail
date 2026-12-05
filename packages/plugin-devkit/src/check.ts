@@ -45,6 +45,7 @@ export const HIGH_RISK_PERMISSIONS = [
   "session.autoTitle",
   "session.import",
   "session.delete.own",
+  "orchestration.write",
   "mcp.server.local",
   "mcp.server.remote",
   "browser.cdp",

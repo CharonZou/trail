@@ -126,11 +126,11 @@ test("a relay's list reads the shipped publisher's record for a known id", async
     baseUrl: "https://relay.example/v1",
   });
   const { result } = await handlersFor(t, row, {
-    data: [{ id: "claude-sonnet-4-5" }, { id: "some-private-model" }],
+    data: [{ id: "claude-haiku-4-5" }, { id: "some-private-model" }],
   });
 
   const byId = new Map(result.models.map((model) => [model.modelId, model]));
-  const known = byId.get("claude-sonnet-4-5");
+  const known = byId.get("claude-haiku-4-5");
   assert.equal(known.catalogSource, "models.dev", "several publishers state this id");
   // Anthropic's current published window, not larger reseller deployment values.
   assert.equal(known.contextWindow, 200_000);
@@ -150,7 +150,7 @@ test("a model-list capacity report takes precedence over catalog limits", async 
     baseUrl: "https://relay.example/v1",
   });
   const { result } = await handlersFor(t, row, {
-    data: [{ id: "claude-sonnet-4-5", context_length: 321_000, max_tokens: 12_345 }],
+    data: [{ id: "claude-haiku-4-5", context_length: 321_000, max_tokens: 12_345 }],
   });
 
   const [model] = result.models;
@@ -168,13 +168,13 @@ test("a hand-typed id on the same relay answers with the same record", async (t)
   const { lookup } = await handlersFor(t, row, { data: [] });
 
   const known = await lookup({
-    modelId: "claude-sonnet-4-5",
+    modelId: "claude-haiku-4-5",
     baseUrl: row.baseUrl,
     vendorKey: row.vendorKey,
     providerId: row.id,
   });
   assert.ok(known.info, "a typed id the catalog knows must reach its record");
-  assert.equal(known.info.modelId, "claude-sonnet-4-5");
+  assert.equal(known.info.modelId, "claude-haiku-4-5");
   assert.ok(known.info.capabilities.includes("tools"));
 
   // A private id stays generic, and the lookup never contacts the network.
@@ -192,11 +192,11 @@ test("a relay enriches official IDs, strips safe deployment labels, and preserve
   const { result } = await handlersFor(t, row, {
     data: [
       { id: "deepseek-v4-flash" },
-      { id: "mimo-v2.5-pro" },
-      { id: "mimo-v2.5-pro-1m" },
-      { id: "mimo-v2.5-tts" },
+      { id: "mimo-v2.6-pro" },
+      { id: "mimo-v2.6-pro-1m" },
+      { id: "qwen3-omni-flash" },
       { id: "gemini-2.5-pro-1m" },
-      { id: "claude-sonnet-4-5" },
+      { id: "claude-haiku-4-5" },
     ],
   });
 
@@ -210,7 +210,7 @@ test("a relay enriches official IDs, strips safe deployment labels, and preserve
   assert.equal(deepseek.maxTokens, 393_216);
   // Xiaomi publishes the base id, so both the plain and the `-1m` alias read
   // the owner's record without rewriting the served wire ID.
-  for (const id of ["mimo-v2.5-pro", "mimo-v2.5-pro-1m"]) {
+  for (const id of ["mimo-v2.6-pro", "mimo-v2.6-pro-1m"]) {
     const mimo = byId.get(id);
     assert.equal(mimo.modelId, id); // lookup never rewrites the served wire ID
     assert.equal(mimo.catalogSource, "models.dev");
@@ -218,12 +218,12 @@ test("a relay enriches official IDs, strips safe deployment labels, and preserve
     assert.equal(mimo.maxTokens, 131_072);
   }
 
-  // Matching Xiaomi reseller records agree on the published speech limits.
-  const tts = byId.get("mimo-v2.5-tts");
-  assert.equal(tts.source, "discovered");
-  assert.equal(tts.catalogSource, "models.dev");
-  assert.ok(tts.capabilities.includes("audio"));
-  assert.equal(tts.contextWindow, 8_192);
+  // Matching reseller records agree on the published audio limits.
+  const audio = byId.get("qwen3-omni-flash");
+  assert.equal(audio.source, "discovered");
+  assert.equal(audio.catalogSource, "models.dev");
+  assert.ok(audio.capabilities.includes("audio"));
+  assert.equal(audio.contextWindow, 65_536);
 
   // Google and Vertex now publish matching metadata, so the `-1m` alias can
   // safely use their shared record without changing the served model id.
@@ -232,7 +232,7 @@ test("a relay enriches official IDs, strips safe deployment labels, and preserve
   assert.equal(gemini.contextWindow, 1_048_576);
 
   // Official Anthropic disambiguation still enriches exact leaves.
-  const claude = byId.get("claude-sonnet-4-5");
+  const claude = byId.get("claude-haiku-4-5");
   assert.equal(claude.catalogSource, "models.dev");
   assert.equal(claude.contextWindow, 200_000);
 });

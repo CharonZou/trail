@@ -48,3 +48,35 @@ export function workbenchNavigation(
 export function isOrchestrationOnlyPage(page: string): boolean {
   return ORCHESTRATION_ONLY_PAGES.has(page);
 }
+
+export type WorkbenchNavigationGesture = {
+  page: WorkbenchNavigationPage;
+  target: WorkbenchNavigationPage;
+  home: WorkbenchNavigationPage;
+  canNavBack: () => boolean;
+  navBack: () => void;
+  setPage: (page: WorkbenchNavigationPage) => void;
+};
+
+/**
+ * One press on a functional destination.
+ *
+ * A different page is a plain visit. Pressing the page you are on steps back
+ * through history, and an empty stack lands on the mode's home, so no
+ * destination can trap the user on a page with no way out.
+ */
+export function activateWorkbenchNavigation({
+  page,
+  target,
+  home,
+  canNavBack,
+  navBack,
+  setPage,
+}: WorkbenchNavigationGesture): void {
+  if (page !== target) {
+    setPage(target);
+    return;
+  }
+  if (canNavBack()) navBack();
+  else setPage(home);
+}

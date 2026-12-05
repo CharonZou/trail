@@ -26,9 +26,17 @@ const shortcutSource = await readFile(
   new URL("../../../packages/shared/src/keyboard-shortcuts.ts", import.meta.url),
   "utf8",
 );
+const navigationSource = await readFile(
+  new URL("../src/features/workbench/workbench-navigation.ts", import.meta.url),
+  "utf8",
+);
 test("home sidebar exposes only the supported destination entries", () => {
+  // The ordinary surface advertises extensions and nothing else: knowledge,
+  // assets and agent apps belong to orchestration mode.
+  assert.match(navigationSource, /NORMAL_WORKBENCH_NAVIGATION = \["plugins"\] as const/);
   assert.match(sidebarSource, /data-nav="home"/);
-  assert.match(sidebarSource, /data-nav="plugins"/);
+  assert.match(sidebarSource, /workbenchNavigation\(activeWorkbench\)\.map/);
+  assert.match(sidebarSource, /data-nav=\{target\}/);
   assert.doesNotMatch(sidebarSource, /data-nav="projects"/);
   assert.match(sidebarSource, /data-nav="scheduled"/);
   assert.doesNotMatch(sidebarSource, /t\("nav\.scheduled"\)/);
@@ -41,7 +49,12 @@ test("sidebar brand returns to the chat home", () => {
 
   assert.match(brandButton, /data-nav="home"/);
   assert.match(brandButton, /ariaLabel=\{t\("nav\.home"\)\}/);
-  assert.match(brandButton, /onClick=\{\(\) => setPage\("chat"\)\}/);
+  assert.match(brandButton, /onClick=\{\(\) => setPage\(homePage\)\}/);
+  // Each mode's home is its own first surface; the ordinary one is chat.
+  assert.match(
+    sidebarSource,
+    /const homePage: typeof page = orchestrationMode \? "orchestration" : "chat";/,
+  );
   assert.match(brandButton, /<BrandLogo size=\{20\}/);
   assert.match(brandButton, /t\("app\.shellName"\)/);
 });

@@ -261,7 +261,7 @@ test("verified trust is not something a catalog entry can grant itself", () => {
   assert.match(hostSrc, /"verified" => "community"/);
 
   assert.match(pageSrc, /function showsVerifiedBadge\(/);
-  assert.match(pageSrc, /\{showsVerifiedBadge\(item\) \?/);
+  assert.match(pageSrc, /\{!builtin && showsVerifiedBadge\(item\) \?/);
   assert.match(pageSrc, /\{showsVerifiedBadge\(detail\) \?/);
 });
 

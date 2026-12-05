@@ -24,7 +24,7 @@ import {
   mergeWorkbenches,
   resolveWorkbenchRef,
 } from "../features/workbench/workbench-registry";
-import { workbenchNavigation } from "../features/workbench/workbench-navigation";
+import { activateWorkbenchNavigation, workbenchNavigation } from "../features/workbench/workbench-navigation";
 
 /**
  * Collapsed shell rail — the icon-only face of the sidebar.
@@ -56,16 +56,18 @@ export function SidebarRail({ className }: { className?: string }) {
   const homePage: typeof page = isOrchestrationWorkbench(activeWorkbench) ? "orchestration" : "chat";
 
   /* Same affordance as the expanded extensions list: pressing the current
-   * destination steps back through history, and an empty stack lands on chat,
-   * so the rail can never trap the user on a page with no way home. */
-  const visit = (target: typeof page) => {
-    if (page === target) {
-      if (canNavBack()) navBack();
-      else setPage(homePage);
-      return;
-    }
-    setPage(target);
-  };
+   * destination steps back through history, and an empty stack lands on the
+   * mode's home, so the rail can never trap the user on a page with no way
+   * home. */
+  const visit = (target: typeof page) =>
+    activateWorkbenchNavigation({
+      page,
+      target,
+      home: homePage,
+      canNavBack,
+      navBack,
+      setPage,
+    });
 
   const item = (
     target: typeof page,

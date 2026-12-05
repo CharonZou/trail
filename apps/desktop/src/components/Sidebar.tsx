@@ -91,7 +91,7 @@ import {
   mergeWorkbenches,
   resolveWorkbenchRef,
 } from "../features/workbench/workbench-registry";
-import { workbenchNavigation } from "../features/workbench/workbench-navigation";
+import { workbenchNavigation, activateWorkbenchNavigation } from "../features/workbench/workbench-navigation";
 import { OrchestrationSidebarPanel } from "../features/orchestration/OrchestrationSidebarPanel";
 import { NotificationCenter } from "./NotificationCenter";
 import {
@@ -2704,9 +2704,14 @@ export function Sidebar({
                 data-nav={target}
                 tooltip={presentation.label}
                 ariaLabel={presentation.label}
-                onClick={() => page === target
-                  ? (canNavBack() ? navBack() : setPage(homePage))
-                  : setPage(target)}
+                onClick={() => activateWorkbenchNavigation({
+                  page,
+                  target,
+                  home: homePage,
+                  canNavBack,
+                  navBack,
+                  setPage,
+                })}
                 aria-pressed={page === target}
               >
                 {presentation.icon}

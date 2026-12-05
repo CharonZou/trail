@@ -34,13 +34,19 @@ test("the sidebar footer is an action bar, not a fabricated identity", () => {
 test("footer exposes settings, scheduled tasks and notifications in one row; extensions sit above the session lists", () => {
   assert.match(sidebarSource, /className="footer-actions"/);
   assert.match(sidebarSource, /data-nav="settings"/);
-  // The extensions entry moved above the session lists, below the brand.
+  // The extensions group renders the active mode's destinations above the
+  // session lists, below the brand; the ordinary mode contributes only the
+  // extensions entry.
   const extensionsBlock = sidebarSource.match(
     /<div className="sidebar-extensions">[\s\S]*?<\/div>/,
   )?.[0] ?? "";
-  assert.match(extensionsBlock, /data-nav="plugins"/);
-  assert.match(extensionsBlock, /<IconPlug size=\{14\} aria-hidden \/>/);
-  assert.match(extensionsBlock, /aria-pressed=\{page === "plugins"\}/);
+  assert.match(extensionsBlock, /workbenchNavigation\(activeWorkbench\)\.map/);
+  assert.match(extensionsBlock, /data-nav=\{target\}/);
+  assert.match(extensionsBlock, /aria-pressed=\{page === target\}/);
+  assert.match(
+    sidebarSource,
+    /plugins: \{ label: t\("nav\.plugins"\), icon: <IconPlug size=\{14\} aria-hidden \/> \}/,
+  );
   // The footer no longer hosts the plugins destination.
   const footerBlock = sidebarSource.slice(
     sidebarSource.indexOf('<div className="sidebar-footer no-drag">'),

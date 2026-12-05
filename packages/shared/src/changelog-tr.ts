@@ -2,6 +2,24 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "1.0.6",
+    date: "2026-12-06",
+    highlights: [
+      "Orkestrasyon artık Trail'in kendi modu: pazaryerindeki yerleşik kart onu etkinleştiriyor, kabuk Trail'in kendi işlediği sayfalara geçiyor ve çıkış, orkestrasyon kenar çubuğunun altındaki bir denetimde duruyor.",
+      "Olağan yüzeyde işlevsel hedef olarak yalnızca Uzantılar kalıyor; bilgi tabanı, varlıklar ve ajan uygulamaları orkestrasyona taşınıyor, verileri ve kodları yerinde kalıyor.",
+      "Orkestrasyon tezgahı komut girişiyle açılıyor; çalışan görevler, etkin BOT'lar, bekleyen onaylar ve kayıtlı çalışmalar canlı sayılarla, yanında ajan ekibi, departmanlar ve host-core'dan okunan yedi günlük görev eğilimi yer alıyor.",
+      "Görevler gelen kutusu ve planlamadan onaya, oradan tamamlanmaya ya da hataya uzanan tam bir durum makinesi izliyor, bağlı Trail oturumunu tek tıkla açık tutuyor ve her onay kararını kaydediyor; onaylanan görev otuz saniyelik bir zamanlayıcıyla gerçek bir sohbet turuna aktarılıyor, on dakikayı aşan tur veya yeniden başlatmadan kalan görev çalışıyor olarak asılı kalmak yerine başarısız yazılıyor.",
+      "İş akışları kanıtlanmış bir süreci yeniden kullanılabilir JSON düğümleri olarak saklıyor; elle, zamanlanmış veya webhook tetikleyicileri ve çalışma geçmişi sunuyor, otomasyon kuralları ise cron ya da olay tetikleyicisini JSON eylemle eşleştirip yine onay kapısından geçiyor.",
+      "BOT'lar hesap değil ajan rolü tanımlar: departman, pozisyon, model, her şeyi onaylamadan tam özerkliğe kadar özerklik, son kalp atışı ve bağlı kanallar.",
+      "Bilgi tabanı tek yüzeyde belgeler, arama, sorma, wiki ve grafik sunan bir tezgaha dönüşüyor; yanında dosya ağacı, ana hat, belge sağlığı, dizin durumu, ilgili belgeler ve belge bazlı etkinlik var.",
+      "Kütüphane belgesi yerinde düzenlenebiliyor; kaydetmek dizinlenmiş parçalarını yeniden yazıyor ve sorma sekmesi yalnızca bulunan pasajlardan yanıtlıyor, bunları kaynak belgeyi açan [1] bağlantıları olarak gösteriyor.",
+      "Wiki saklanan metinlerden sayfaları yeniden kuruyor, grafik ise klasör, Markdown bağlantısı ve ortak terim kenarlarını en fazla 220 belge için çiziyor ve sınırı açıkça belirtiyor.",
+      "Varlık merkezi yeni varlık tabloları üzerinde profil, duygu, deneyim, yansıma ve değerlendirme için salt okunur listeler ekliyor, beceri ve alt ajanları tek sekmede yönetiyor.",
+      "Pazaryerindeki her eklenti artık kategori rengi ve ad anahtar sözcüklerinden türetilen bir işaret taşıyor; kartlarda, ayrıntıda, başlatıcıda ve kurulu satırlarda görünüyor. Yerleşik bir eklenti yerleşik olarak işaretlenebiliyor ve ardından yalnızca devre dışı bırakılabiliyor.",
+      "Eklentiler tezgah katkısı sağlayıp oturum kaynakları bildirebiliyor; içe aktarılan sohbetler kaynağa ve görev, BOT ya da sohbet altında gruplanıyor, panel sayfaları ise kendi izinleri çerçevesinde varlık özetlerini ve orkestrasyon dizinlerini okuyor. Moddan çıkmak, devre dışı bırakmak veya kaldırmak yalnızca giriş noktalarını kaldırıyor; görevler, oturumlar, kütüphaneler ve varlıklar korunuyor.",
+    ],
+  },
+  {
     version: "1.0.5",
     date: "2026-11-24",
     highlights: [

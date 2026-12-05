@@ -2,6 +2,24 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "1.0.6",
+    date: "2026-12-06",
+    highlights: [
+      "Orchestrierung wird ein eigener Trail-Modus: Eine mitgelieferte Karte im Marktplatz aktiviert ihn, die Hülle wechselt auf Seiten, die Trail selbst rendert, und der Ausstieg liegt als Bedienelement unten in der Orchestrierungs-Seitenleiste.",
+      "Die gewohnte Oberfläche bietet nur noch Erweiterungen als funktionales Ziel; Wissensdatenbank, Assets und Agent-Anwendungen wandern in die Orchestrierung, während Daten und Code bleiben, wo sie waren.",
+      "Die Orchestrierungs-Werkbank öffnet mit Befehlseingabe und Live-Zahlen zu laufenden Aufgaben, aktiven BOTs, offenen Freigaben und protokollierten Läufen, daneben Agenten-Team, Abteilungen und ein Sieben-Tage-Trend aus host-core.",
+      "Aufgaben durchlaufen eine vollständige Zustandsfolge von Eingang und Planung über Freigabe bis Abschluss oder Fehler, halten ihre verknüpfte Trail-Sitzung per Klick bereit und protokollieren jede Freigabeentscheidung; eine freigegebene Aufgabe wird von einem 30-Sekunden-Scheduler in einen echten Gesprächsdurchlauf übergeben, und ein Lauf über zehn Minuten oder eine nach einem Neustart verwaiste Aufgabe wird als fehlgeschlagen zurückgeschrieben, statt in Ausführung zu hängen.",
+      "Workflows speichern einen erprobten Ablauf als wiederverwendbare JSON-Knoten mit manuellen, zeitlichen oder Webhook-Auslösern und einer Laufhistorie, während Automatisierungsregeln einen Cron- oder Ereignisauslöser mit einer JSON-Aktion verbinden und weiterhin die Freigabe passieren.",
+      "BOTs beschreiben Agentenrollen statt Konten: Abteilung, Position, Modell, Autonomie von vollständiger Freigabe bis Vollautomatik, letzter Heartbeat und verbundene Kanäle.",
+      "Wissen wird eine Werkbank mit Dokumenten, Suche, Fragen, Wiki und Graph auf einer Fläche, daneben Dateibaum, Gliederung, Dokumentgesundheit, Indexstatus, verwandte Dokumente und Aktivität je Dokument.",
+      "Ein Bibliotheksdokument lässt sich direkt bearbeiten; Speichern schreibt seine indexierten Abschnitte neu, und der Frage-Tab antwortet nur aus gefundenen Passagen und zitiert sie als [1]-Verweise, die das Quelldokument öffnen.",
+      "Das Wiki baut Seiten aus gespeicherten Texten neu auf, und der Graph zeichnet Ordner-, Markdown-Link- und gemeinsame-Begriff-Kanten für bis zu 220 Dokumente mit genanntem Abschnitt.",
+      "Das Asset-Center ergänzt schreibgeschützte Listen für Profil, Affekt, Erfahrung, Reflexion und Benchmark über den neuen Asset-Tabellen und verwaltet Skills und Subagenten auf einer Seite.",
+      "Jedes Marktplatz-Plugin trägt nun eine Marke aus Kategoriefarbe und Namensbegriffen, sichtbar auf Karten, Details, Starter und installierten Zeilen; ein mitgeliefertes Plugin lässt sich als integriert markieren und ist danach nur deaktivierbar.",
+      "Plugins können eine Werkbank beisteuern und Sitzungsquellen deklarieren, sodass importierte Gespräche nach Quelle sowie Aufgabe, BOT oder Chat gruppiert werden, und Panel-Seiten lesen Asset-Zusammenfassungen und Orchestrierungsverzeichnisse im Rahmen ihrer Rechte; Verlassen, Deaktivieren oder Entfernen eines Modus zieht nur seine Einstiegspunkte zurück, Aufgaben, Sitzungen, Bibliotheken und Assets bleiben erhalten.",
+    ],
+  },
+  {
     version: "1.0.5",
     date: "2026-11-24",
     highlights: [

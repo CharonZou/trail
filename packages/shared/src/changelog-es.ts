@@ -2,6 +2,24 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "1.0.6",
+    date: "2026-12-06",
+    highlights: [
+      "La orquestación llega como un modo nativo de Trail: una tarjeta incluida en el mercado lo activa, el armazón cambia a páginas que Trail renderiza y la salida es un control al pie de su barra lateral.",
+      "La superficie habitual solo conserva Extensiones como destino funcional; la base de conocimiento, los activos y las aplicaciones de agente pasan a la orquestación mientras sus datos y su código se quedan donde estaban.",
+      "El banco de orquestación abre con un compositor de órdenes y cifras en vivo de tareas en ejecución, BOT activos, aprobaciones pendientes y ejecuciones registradas, junto al equipo de agentes, los departamentos y una tendencia de siete días leída de host-core.",
+      "Las tareas recorren una máquina de estados completa desde la bandeja y la planificación hasta la aprobación y el cierre o el fallo, mantienen su sesión de Trail a un clic y registran cada decisión de aprobación; una tarea aprobada pasa por un planificador de treinta segundos a un turno real de conversación, y un turno que supera los diez minutos o una tarea huérfana tras reiniciar se marca como fallida en lugar de quedarse ejecutándose.",
+      "Los flujos guardan un proceso probado como nodos JSON reutilizables con disparadores manuales, programados o por webhook y un historial de ejecuciones, mientras las reglas de automatización combinan un disparador cron o de evento con una acción JSON y siguen pasando por la aprobación.",
+      "Los BOT describen roles de agente, no cuentas: departamento, puesto, modelo, autonomía desde aprobarlo todo hasta la autonomía total, último latido y canales conectados.",
+      "El conocimiento se convierte en un banco con documentos, búsqueda, preguntas, wiki y grafo en una sola superficie, junto a árbol de archivos, esquema, salud del documento, estado del índice, documentos relacionados y actividad por documento.",
+      "Un documento de la biblioteca se puede editar en el sitio; guardar reescribe sus fragmentos indexados, y la pestaña de preguntas responde solo con pasajes recuperados, citándolos como enlaces [1] que abren el documento de origen.",
+      "La wiki reconstruye páginas a partir de los textos guardados, y el grafo dibuja aristas de carpeta, enlace Markdown y término compartido para hasta 220 documentos con el límite indicado.",
+      "El centro de activos añade listas de solo lectura de perfil, afecto, experiencia, reflexión y evaluación sobre las nuevas tablas, y gestiona habilidades y subagentes en una sola pestaña.",
+      "Cada plugin del mercado lleva ahora una marca derivada del color de su categoría y de las palabras de su nombre, visible en tarjetas, detalles, el lanzador y las filas instaladas; un plugin incluido se puede marcar como integrado y después solo se puede desactivar.",
+      "Los plugins pueden aportar un banco de trabajo y declarar fuentes de sesión, de modo que las conversaciones importadas se agrupan por fuente y por tarea, BOT o chat, y las páginas de panel leen resúmenes de activos y directorios de orquestación bajo sus permisos; salir, desactivar o quitar un modo solo retira sus entradas, mientras tareas, sesiones, bibliotecas y activos se conservan.",
+    ],
+  },
+  {
     version: "1.0.5",
     date: "2026-11-24",
     highlights: [

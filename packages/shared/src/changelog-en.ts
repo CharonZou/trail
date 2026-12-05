@@ -2,6 +2,24 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "1.0.6",
+    date: "2026-12-06",
+    highlights: [
+      "Orchestration ships as a Trail-native mode: a bundled card in the marketplace enables it, the shell switches to pages Trail itself renders, and the way out is a control at the bottom of the orchestration sidebar.",
+      "The ordinary surface keeps only Extensions as a functional destination; knowledge, assets and agent applications move into orchestration while their data and code stay where they were.",
+      "The orchestration workbench opens on a command composer with live totals for running tasks, active BOTs, pending approvals and recorded runs, beside the agent team, departments and a seven-day task trend read from host-core.",
+      "Tasks follow a full state machine from inbox and planning through approval to completion or failure, keep their linked Trail session one click away and record every approval decision; an approved task is dispatched by a thirty-second scheduler into one real conversation turn, and a turn that overruns ten minutes or a task left behind by a restart is written back as failed instead of hanging in running.",
+      "Workflows save a proven process as reusable JSON nodes with manual, schedule or webhook triggers and a run history, while automation rules pair a cron or event trigger with a JSON action and still pass the approval gate.",
+      "BOTs describe agent roles rather than accounts: department, position, model, autonomy from approve-everything to full autonomy, last heartbeat and connected channels.",
+      "Knowledge becomes a workbench with documents, search, ask, wiki and graph in one surface, alongside a file tree, outline, document health, index status, related documents and per-document activity.",
+      "A library document can be edited in place; saving rewrites its indexed chunks, and the ask tab answers only from retrieved passages, citing them as [1] links that open the source document.",
+      "The wiki rebuilds pages from stored bodies, and the graph draws folder, Markdown-link and shared-term edges for up to 220 documents with a stated cutoff.",
+      "The asset center adds read-only profile, affect, experience, reflection and benchmark lists over the new asset tables, and manages skills and subagents from a single tab.",
+      "Every marketplace plugin now carries a mark derived from its category colour and name keywords, shown on cards, details, the launcher and installed rows; a bundled plugin can be marked as built-in and is then disable-only.",
+      "Plugins can contribute a workbench and declare session sources so imported conversations group by source and by task, BOT or chat, and panel pages read asset summaries and orchestration directories behind their own permissions; leaving, disabling or removing a mode only retires its entry points, while tasks, sessions, libraries and assets stay intact.",
+    ],
+  },
+  {
     version: "1.0.5",
     date: "2026-11-24",
     highlights: [

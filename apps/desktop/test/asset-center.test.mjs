@@ -116,17 +116,19 @@ test("backup is versioned and contains only user-owned documents", () => {
 });
 
 test("sidebar, destination history, and lazy route expose Asset Center", async () => {
-  const [sidebar, shell, state, page] = await Promise.all([
+  const [sidebar, navigation, shell, state, page] = await Promise.all([
     read("../src/components/Sidebar.tsx"),
+    read("../src/features/workbench/workbench-navigation.ts"),
     read("../src/features/app/AppShell.tsx"),
     read("../src/stores/app-state.ts"),
     read("../src/pages/AssetCenterPage.tsx"),
   ]);
-  assert.match(sidebar, /data-nav="assets"/);
-  assert.match(sidebar, /page === "assets"[\s\S]*setPage\("assets"\)/);
+  assert.match(sidebar, /workbenchNavigation\(activeWorkbench\)/);
+  assert.match(navigation, /"assets"/);
+  assert.match(sidebar, /data-nav=\{target\}/);
   assert.match(shell, /page === "assets"[\s\S]*<AssetCenterPage \/>/);
   assert.match(shell, /import\("\.\.\/\.\.\/pages\/AssetCenterPage"\)/);
-  assert.match(state, /"plugins" \| "assets" \| "knowledge" \| "apps" \| "settings"/);
+  assert.match(state, /\| "assets"/);
   assert.match(page, /<ProjectMemoryEditor/);
   assert.match(page, /<AgentSkillsPage \/>/);
   assert.match(page, /<AgentSubagentsPage \/>/);

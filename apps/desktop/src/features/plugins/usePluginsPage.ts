@@ -37,6 +37,8 @@ import {
   type PluginInstallRequest,
 } from "./install-progress";
 import { nextSummaryMap } from "./reviews";
+import { builtinModeCards } from "./builtin-modes";
+import { mergeWorkbenches } from "../workbench/workbench-registry";
 
 export function usePluginsPage() {
   const { t, i18n } = useTranslation();
@@ -50,6 +52,10 @@ export function usePluginsPage() {
    * meaningful relative to it, so the control needs it as its default target.
    */
   const currentProjectPath = useAppStore((s) => s.workspace?.path ?? null);
+  /** The mode center; built-in mode cards lead there instead of a detail sheet. */
+  const setPage = useAppStore((s) => s.setPage);
+  const pluginWorkbenches = useAppStore((s) => s.pluginWorkbenches);
+  const setWorkbench = useAppStore((s) => s.setWorkbench);
 
   const { tab, setTab, installedQuery, setInstalledQuery, query, setQuery, category, setCategory } = usePluginBrowseState();
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
@@ -445,13 +451,29 @@ export function usePluginsPage() {
     return [...seen].sort((a, b) => a.localeCompare(b));
   }, [market]);
 
-  const visibleMarket = useMemo(
-    () =>
-      category
-        ? market.filter((item) => (item.categories ?? []).includes(category))
-        : market,
-    [market, category],
-  );
+  /**
+   * Bundled modes are listed in the marketplace as Trails' own offerings. They
+   * are not downloads: the card reads the installed record and enables it.
+   */
+  const builtinModes = useMemo(() => builtinModeCards(plugins), [plugins]);
+
+  const visibleMarket = useMemo(() => {
+    const builtin = category
+      ? []
+      : builtinModes.filter((item) =>
+          matchesQuery(query, item.name, item.description, item.id),
+        );
+    const remote = category
+      ? market.filter((item) => (item.categories ?? []).includes(category))
+      : market;
+    return [...builtin, ...remote];
+  }, [market, category, builtinModes, query]);
+
+  const enabledById = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const plugin of plugins) map.set(plugin.id, plugin.enabled);
+    return map;
+  }, [plugins]);
 
   const activeVersion = useMemo(() => {
     if (!detail?.versions?.length) return null;
@@ -495,6 +517,51 @@ export function usePluginsPage() {
         return;
       }
       showToast(t("plugins.importExtensionDone", { id: result.id }), { variant: "success" });
+    });
+
+  /**
+   * Enter a bundled mode: make sure it is enabled, then switch the shell to
+   * its surface. The mode has no nav entry of its own, so this is the way in;
+   * exiting happens from the control inside the mode.
+   */
+  const enterBuiltinMode = (id: string) =>
+    run(async () => {
+      if (!rowBusy.begin(id)) return;
+      try {
+        const plugin = plugins.find((item) => item.id === id);
+        if (plugin && !plugin.enabled) {
+          await api.enablePlugin(id);
+          await refreshPlugins();
+        }
+        const entry = mergeWorkbenches(pluginWorkbenches).find(
+          (item) => item.pluginId === id,
+        );
+        if (!entry) {
+          showToast(t("plugins.builtinModeUnavailable"), { variant: "warning" });
+          return;
+        }
+        setWorkbench(entry.ref);
+        setPage("orchestration");
+      } finally {
+        rowBusy.end(id);
+      }
+    });
+
+  const setLocalBuiltin = (id: string, enabled: boolean) =>
+    run(async () => {
+      if (!rowBusy.begin(id)) return;
+      try {
+        await api.setPluginLocalBuiltin(id, enabled);
+        await refreshPlugins();
+        showToast(
+          enabled
+            ? t("plugins.markedBuiltin")
+            : t("plugins.unmarkedBuiltin"),
+          { variant: "success" },
+        );
+      } finally {
+        rowBusy.end(id);
+      }
     });
 
   const reloadPlugin = (id: string) =>
@@ -818,12 +885,15 @@ export function usePluginsPage() {
     filteredInstalled,
     installedGroups,
     installedById,
+    enabledById,
     categories,
     visibleMarket,
+    enterBuiltinMode,
     activeVersion,
     run,
     loadDev,
     importExtension,
+    setLocalBuiltin,
     reloadPlugin,
     installPackage,
     createFromTemplate,

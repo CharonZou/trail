@@ -158,9 +158,12 @@ test("the view host routes every request through those rules", () => {
     viewHostSource,
     /planLocationDelivery\(entry\.location, location, entry\.loaded\)/,
   );
+  // A gateway-backed shell appends its own base and fragment; every other view
+  // still derives its document from the shared entry URL, and only that URL is
+  // ever handed to loadURL.
   assert.match(
     viewHostSource,
-    /loadURL\(viewEntryUrl\(entry\.htmlPath, entry\.location\)\)/,
+    /const target = entry\.gatewayBase[\s\S]*?viewEntryUrl\(entry\.htmlPath, entry\.location\)[\s\S]*?loadURL\(target\)/,
   );
 
   const deliver = viewHostSource.slice(

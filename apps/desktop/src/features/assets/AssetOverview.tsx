@@ -37,6 +37,7 @@ export function AssetOverview({
   const memories = memoryEntries(summary.memory);
   const tiles = [
     {
+      key: "memory",
       id: "memory" as const,
       icon: <IconSparkles size={18} />,
       label: t("assets.memory"),
@@ -44,14 +45,16 @@ export function AssetOverview({
       detail: project?.name ?? t("assets.noProject"),
     },
     {
-      id: "skills" as const,
+      key: "skills",
+      id: "manage" as const,
       icon: <IconBookOpen size={18} />,
       label: t("assets.skills"),
       value: counts.skills,
       detail: t("assets.enabledCount", { enabled: counts.enabledSkills, total: counts.skills }),
     },
     {
-      id: "subagents" as const,
+      key: "subagents",
+      id: "manage" as const,
       icon: <IconBot size={18} />,
       label: t("assets.subagents"),
       value: counts.subagents,
@@ -79,7 +82,7 @@ export function AssetOverview({
             <Button variant="primary" size="sm" disabled={!project} onClick={onAddMemory}>
               <IconPlus size={14} />{t("assets.addMemory")}
             </Button>
-            <Button size="sm" onClick={() => onOpenTab("skills")}>
+            <Button size="sm" onClick={() => onOpenTab("manage")}>
               <IconBookOpen size={14} />{t("assets.manageSkills")}
             </Button>
           </div>
@@ -101,7 +104,7 @@ export function AssetOverview({
           <button
             type="button"
             className="asset-stat-card"
-            key={tile.id}
+            key={tile.key}
             onClick={() => onOpenTab(tile.id)}
           >
             <span className="asset-stat-icon" aria-hidden>{tile.icon}</span>

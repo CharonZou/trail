@@ -21,6 +21,8 @@ import { registerJevIpc } from "./jev-ipc";
 import { registerProviderIpc } from "./provider-ipc";
 import { registerScheduledIpc } from "./scheduled-ipc";
 import { registerKnowledgeIpc } from "./knowledge-ipc";
+import { registerAssetIpc } from "./asset-ipc";
+import { registerOrchestrationIpc } from "./orchestration-ipc";
 import { registerAgentAppsIpc } from "./agent-apps-ipc";
 import { registerSessionIpc } from "./session-ipc";
 import { registerSettingsIpc } from "./settings-ipc";
@@ -405,7 +407,15 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
       return handler(...args);
     },
   });
-  registerKnowledgeIpc({ registrar, getHost, getMainWindow });
+  registerKnowledgeIpc({
+    registrar,
+    getHost,
+    getMainWindow,
+    resolveAgentRuntimeLaunch,
+    vendorOAuth,
+  });
+  registerAssetIpc({ registrar, getHost });
+  registerOrchestrationIpc({ registrar, getHost });
   registerAgentAppsIpc({ registrar, getHost, getMainWindow });
   registerWorkspaceIpc({
     registrar,

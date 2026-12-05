@@ -757,6 +757,11 @@ pi.session.listMessages(input: {
   sessionId: string; limit?: number; cursor?: string
   order?: "asc" | "desc"; contentLimit?: number
 }): Promise<PluginSessionMessageListResult>
+pi.session.create(input: {
+  source: string; title?: string;
+  roleCode?: string | null; kind?: "legacy" | "duty" | "task" | "chat" | null;
+  taskId?: string | null
+}): Promise<PluginSessionCreateResult>
 pi.session.rename(input: { sessionId: string; title: string }): Promise<{ updated: boolean }>
 pi.session.delete(input: {
   sessionId: string; mode?: "trash" | "purge"
@@ -832,6 +837,94 @@ Semantics:
   as `null`.
 - A missing or malformed `usage_json` yields zero cache/reasoning counters —
   never a partial row.
+
+### assets (requires `assets.read`)
+
+Read-only catalog of the user's owned skills, subagents and memory entries.
+The host serves directory-level summaries only: identifiers, display names,
+an optional description and the enabled flag. No document body, local path,
+activation scope, size or timestamp crosses the bridge, and this namespace has
+no write path — creating, editing or enabling an asset stays in the host's
+own asset center.
+
+```ts
+pi.assets.summary(): Promise<{
+  skills: Array<{
+    id: string; name: string; description?: string; enabled: boolean
+  }>
+  subagents: Array<{
+    id: string; name: string; description: string; enabled: boolean
+  }>
+  memories: Array<{ id: string; title: string }>
+}>
+```
+
+Semantics:
+
+- Skills and subagents are the user-owned registry; builtin entries are not
+  projected here.
+- Memory entries belong to the current workspace; with no workspace open the
+  memory list is empty.
+- The summary names what exists so a plugin can group or label it; it cannot
+  reproduce the underlying skill, subagent prompt or memory text.
+- `assets.summary` is also a panel-bridge channel, so a workbench or panel page
+  can populate itself from the same read-only catalog. The permission gate,
+  field stripping and audit live in the host-call dispatch; the panel channel
+  only forwards.
+
+The asset center also exposes five read-only panel-bridge listings, gated by
+the same `assets.read` permission:
+
+| Channel | Directory |
+| --- | --- |
+| `assets.listProfiles` | User / role profiles |
+| `assets.listAffects` | Affect timeline entries |
+| `assets.listExperiences` | Reusable experience entries |
+| `assets.listJournals` | Reflection journal entries |
+| `assets.listBenchmarks` | Evaluation metric snapshots |
+
+These channels forward the list call to host-core's asset RPC unchanged.
+Create, update and delete asset entries are **not** reachable over the bridge;
+mutations stay in the host's own asset center. Filtering inputs follow the
+host RPC parameters (project path, subject, valence, status, module, status).
+
+### orchestration directory (requires `orchestration.read`)
+
+Read-only listing of the shared orchestration domain: roles/positions,
+departments, tasks, approvals, workflows, automations and channels, plus their
+run records. The host serves directory-level records only; create/update/
+delete/decide paths are gated separately by `orchestration.write` (see the
+permission map below). These are panel-bridge channels (there is no
+`pi.orchestration` object in the plugin host process yet):
+
+```ts
+// invoke("orchestration.listRoles", params) -> { roles: Role[] }
+type Role = {
+  code: string; name: string; positionCode: string; department: string;
+  status: "active" | "paused" | "draft"; modelName: string;
+  autonomyLevel: string; reportsTo: string;
+}
+// invoke("orchestration.listDepartments") -> { departments: Department[] }
+type Department = { id: string; name: string; sortOrder: number; headCode: string }
+// invoke("orchestration.listTasks", params) -> { tasks: Task[] }
+type Task = {
+  id: string; roleCode: string; title: string; description: string;
+  source: string; status: string; riskLevel: string; assignedTo: string;
+}
+// invoke("orchestration.listApprovals", params) -> { approvals: Approval[] }
+type Approval = {
+  id: string; taskId: string; roleCode: string; channel: string;
+  status: string; decidedBy: string; comment: string;
+}
+// invoke("orchestration.listWorkflows") / listWorkflowRuns
+// invoke("orchestration.listAutomations") / listAutomationRuns
+// invoke("orchestration.listChannels") / listChannelRuns
+```
+
+Filters are optional: `status` / `roleCode` narrow tasks and approvals, and
+`department` narrows roles. Unknown enum values are rejected by the host. The
+permission gate, field scope and audit live in the host-call dispatch; the panel
+channel only forwards.
 
 ### session collaboration (requires `desktop.control`)
 
@@ -1489,6 +1582,9 @@ which handles these built-in channels before falling back to `onPanelInvoke`:
 | `plugin.getSettings`, `workspace.get`, `app.getAppearance` | None |
 | `app.setTheme`, `themes.upsert`, `themes.remove`, `themes.list`, `themes.setVariables` | `ui.theme` |
 | `models.list` | `models.list` |
+| `assets.summary`, `assets.listProfiles`, `assets.listAffects`, `assets.listExperiences`, `assets.listJournals`, `assets.listBenchmarks` | `assets.read` |
+| `orchestration.listRoles`, `orchestration.listDepartments`, `orchestration.listTasks`, `orchestration.listApprovals`, `orchestration.listWorkflows`, `orchestration.listWorkflowRuns`, `orchestration.listAutomations`, `orchestration.listAutomationRuns`, `orchestration.listChannels`, `orchestration.listChannelRuns` | `orchestration.read` |
+| `orchestration.createRole`, `orchestration.updateRole`, `orchestration.deleteRole`, `orchestration.createDepartment`, `orchestration.updateDepartment`, `orchestration.deleteDepartment`, `orchestration.createTask`, `orchestration.updateTask`, `orchestration.deleteTask`, `orchestration.createApproval`, `orchestration.decideApproval`, `orchestration.createWorkflow`, `orchestration.updateWorkflow`, `orchestration.deleteWorkflow`, `orchestration.createWorkflowRun`, `orchestration.createAutomation`, `orchestration.updateAutomation`, `orchestration.deleteAutomation`, `orchestration.createAutomationRun`, `orchestration.createChannel`, `orchestration.updateChannel`, `orchestration.deleteChannel`, `orchestration.createChannelRun` | `orchestration.write` |
 | `fs.readText`, `fs.stat`, `fs.readRange`, `fs.readPreview`, `fs.openDefault`, `fs.openInBrowser`, `fs.reveal`, `fs.glob`, `fs.list`, `fs.requestDirectory`, `fs.registerDropped` | `fs.read` |
 | `fs.writeText` | `fs.write` |
 | `clipboard.readText`, `clipboard.getHistory` | `clipboard.read` |
@@ -1551,6 +1647,7 @@ Any of the following calls must be logged for audit:
 - browser.navigate / evaluate / cdp / openExternal
 - service start / stop / restart
 - models.list (returned row count)
+- assets.summary (returned skill/subagent/memory summary count)
 - session.getLlmContext (session id, message count, truncated flag — never transcript text)
 - session.getActive (the selected session's presence, never its transcript)
 - ui.revealView (view id, session id, whether a location was carried)
@@ -1587,6 +1684,8 @@ The desktop plugin runtime now implements the MVP host API surface used by local
 - `speech.registerAdapter` / `unregisterAdapter` (`speech.adapter.register`)
 - `models.list`, `session.getLlmContext`
 - `session.getActive` and the `session:activated` event (`ui.revealView` needs `ui.view`)
+- `orchestration.listRoles` / `listDepartments` / `listTasks` / `listApprovals` / `listWorkflows` / `listWorkflowRuns` / `listAutomations` / `listAutomationRuns` / `listChannels` / `listChannelRuns` (`orchestration.read`; read-only directory and run records)
+- `orchestration.createRole` / `updateRole` / `deleteRole`, `createDepartment` / `updateDepartment` / `deleteDepartment`, `createTask` / `updateTask` / `deleteTask`, `createApproval` / `decideApproval`, `createWorkflow` / `updateWorkflow` / `deleteWorkflow` / `createWorkflowRun`, `createAutomation` / `updateAutomation` / `deleteAutomation` / `createAutomationRun`, `createChannel` / `updateChannel` / `deleteChannel` / `createChannelRun` (`orchestration.write`; mutations audited, approvals pending-only)
 - `onProviderOAuth` and `pi.providers.oauth.prompt` / `notify` (`provider.oauth`)
 - `clipboard.*`, `shell.openExternal`, `net.fetch`
 - `browser.*` (guest CDP; `browser.cdp`)

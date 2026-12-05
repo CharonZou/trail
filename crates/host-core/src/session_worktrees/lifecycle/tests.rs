@@ -42,6 +42,9 @@ async fn new_session(env: &Env, project: &Path) -> String {
             thinking_level: None,
             permission_mode: None,
             fast_mode: false,
+            role_code: None,
+            kind: None,
+            task_id: None,
         },
     )
     .unwrap()
@@ -261,6 +264,9 @@ fn new_session_blocking(db: &Database, project: &Path) -> String {
             thinking_level: None,
             permission_mode: None,
             fast_mode: false,
+            role_code: None,
+            kind: None,
+            task_id: None,
         },
     )
     .unwrap()

@@ -1609,7 +1609,64 @@ fn a_project_scope_survives_a_reload_and_a_reinstall() {
     }
 }
 
-/// Build a manager whose catalog is already on disk.
+#[test]
+fn marking_an_install_as_built_in_survives_reload_and_blocks_uninstall() {
+    let _env = lock_market_env();
+    let dir = tempdir().unwrap();
+    unsafe {
+        std::env::set_var("TRAIL_DATA_DIR", dir.path());
+    }
+
+    let source = dir.path().join("src");
+    write_plugin(
+        &source,
+        json!({
+            "schemaVersion": 1,
+            "id": "demo.kept",
+            "name": "Kept",
+            "version": "0.1.0",
+            "main": "main.js",
+        }),
+        &[],
+    );
+
+    let mut mgr = PluginManager::new(dir.path(), MarketChannel::Official, None);
+    mgr.install_from_path(
+        source.to_str().unwrap(),
+        InstallOptions {
+            source: "installed".into(),
+            enable: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(mgr.get("demo.kept").unwrap().local_builtin, None);
+
+    let marked = mgr.set_local_builtin("demo.kept", true).unwrap().unwrap();
+    assert_eq!(marked.local_builtin, Some(true));
+    // The promise is disable-only: removal is refused while it stands.
+    let refused = mgr.uninstall("demo.kept").unwrap_err().to_string();
+    assert!(refused.contains("built-in"), "unexpected error: {refused}");
+
+    // It is a user decision, so it has to outlive the process.
+    let mut reloaded = PluginManager::new(dir.path(), MarketChannel::Official, None);
+    assert_eq!(
+        reloaded.get("demo.kept").unwrap().local_builtin,
+        Some(true),
+        "the built-in mark must survive a reload"
+    );
+
+    let cleared = reloaded
+        .set_local_builtin("demo.kept", false)
+        .unwrap()
+        .unwrap();
+    assert_eq!(cleared.local_builtin, None);
+    assert!(reloaded.uninstall("demo.kept").unwrap());
+
+    unsafe {
+        std::env::remove_var("TRAIL_DATA_DIR");
+    }
+}
 ///
 /// `PluginManager::new` falls back to a built-in catalog when no catalog exists
 /// and materializes its packages under the manager's own data directory. Tests

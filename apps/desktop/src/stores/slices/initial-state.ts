@@ -2,6 +2,7 @@ import { loadRecentModels } from "../../lib/recent-models";
 import type { AppState, AppStateData } from "../app-state";
 import { projectWorkspaceFromPath } from "../../lib/sidebar-preferences";
 import { loadSidebarPreferences } from "../../lib/sidebar-preferences";
+import { loadWorkbenchRef } from "../../lib/workbench-preferences";
 import { loadWorkPanelWidth } from "./work-panel-slice";
 
 export const initialSidebarPreferences = loadSidebarPreferences();
@@ -71,6 +72,7 @@ export function createInitialState(): AppStateData {
     plugins: [],
     pluginThemes: [],
     pluginViews: [],
+    pluginWorkbenches: [],
     pendingPermissions: {},
     pendingAsks: {},
     askDrafts: {},
@@ -80,6 +82,7 @@ export function createInitialState(): AppStateData {
     planCheckpoints: {},
     sessionTodos: {},
     page: "chat",
+    workbench: loadWorkbenchRef(),
     settingsTab: "general",
     settingsAnchor: null,
     settingsTabNonce: 0,

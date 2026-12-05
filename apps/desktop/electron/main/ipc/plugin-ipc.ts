@@ -413,6 +413,23 @@ export function registerPluginIpc({
   });
 
   handle(
+    IPC.invoke.pluginSetLocalBuiltin,
+    async (payload: { id: string; enabled: boolean }) => {
+      if (!host) throw new Error("host unavailable");
+      const res = await host.call<{ plugin?: { id?: string } }>(
+        "plugins.setLocalBuiltin",
+        { id: payload.id, enabled: payload.enabled },
+      );
+      logger.app("plugin", "info", "plugin built-in flag changed", {
+        pluginId: payload.id,
+        data: { builtin: payload.enabled },
+      });
+      sendToRenderer(IPC.event.pluginChanged, { reason: "builtin", pluginId: payload.id });
+      return res;
+    },
+  );
+
+  handle(
     IPC.invoke.pluginSetScope,
     async (payload: { id: string; scope: ActivationScope }) => {
       if (!host) throw new Error("host unavailable");

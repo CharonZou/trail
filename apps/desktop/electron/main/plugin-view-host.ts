@@ -28,6 +28,7 @@ import {
 } from "./plugin-panel-host";
 import {
   PLUGIN_PANEL_EMBEDDED_ARGUMENT,
+  PLUGIN_PANEL_GATEWAY_ARGUMENT_PREFIX,
   PLUGIN_PANEL_LOCALE_ARGUMENT_PREFIX,
   type PluginPanelTheme,
 } from "../shared/plugin-panel-chrome";
@@ -82,6 +83,18 @@ export type PluginViewOpenRequest = {
    * instead and never receives this.
    */
   location?: string;
+  /**
+   * Gateway base URL for a shell workbench, whose bundle talks to its own HTTP
+   * contract. Published to the page through the preload bridge; absent for
+   * every ordinary docked view.
+   */
+  gatewayBase?: string;
+  /**
+   * Client route the entry document should open at, as a bare fragment
+   * (`/chat`). A shell bundle ships its own router, so the host hands it the
+   * starting route instead of a host-defined subject query.
+   */
+  entryHash?: string;
 };
 
 export type { PluginViewBounds };
@@ -100,12 +113,28 @@ type LiveView = {
    * request is re-delivered against.
    */
   location: string | null;
+  /** Bare fragment the entry document opens at, for shell bundles. */
+  entryHash: string | null;
+  /**
+   * Loopback base serving this view's bundle. A shell bundle must be loaded
+   * from that origin, not from the plugin directory, so its own relative
+   * contract calls (`/api/...`) reach the host instead of the file system.
+   */
+  gatewayBase: string | null;
   /** False until the first document finished loading. */
   loaded: boolean;
 };
 
 export function pluginViewKey(pluginId: string, viewId: string): string {
   return `${pluginId}/${viewId}`;
+}
+
+/** Accept `/x`, `#/x`, or `#x`; anything else means "open the entry as-is". */
+function normalizeEntryHash(value: string | undefined): string | null {
+  const trimmed = String(value ?? "").trim();
+  if (!trimmed) return null;
+  const route = trimmed.replace(/^#+/, "");
+  return route.startsWith("/") ? route : null;
 }
 
 export class PluginViewHost {
@@ -173,6 +202,17 @@ export class PluginViewHost {
         // One view that cannot receive must not starve the others.
       }
     }
+  }
+
+  /**
+   * The host window's contents. A shell view cannot reach the renderer, so
+   * main relays its requests (for example "hand the window back") through
+   * this channel. Null once the window is gone.
+   */
+  hostContents(): WebContents | null {
+    return this.window && !this.window.isDestroyed()
+      ? this.window.webContents
+      : null;
   }
 
   setWindow(window: BrowserWindow | null): void {
@@ -257,6 +297,8 @@ export class PluginViewHost {
       htmlPath: request.htmlPath,
       usedAt: ++this.clock,
       location,
+      entryHash: normalizeEntryHash(request.entryHash),
+      gatewayBase: request.gatewayBase ? request.gatewayBase.replace(/\/+$/, "") : null,
       loaded: false,
     };
     this.views.set(key, entry);
@@ -299,8 +341,14 @@ export class PluginViewHost {
   }
 
   private load(entry: LiveView): void {
+    // A shell bundle owns its router, so its starting route rides in the
+    // fragment; ordinary views keep the host's subject query untouched.
+    const hash = entry.entryHash ? `#${entry.entryHash}` : "";
+    const target = entry.gatewayBase
+      ? `${entry.gatewayBase}/index.html${hash}`
+      : `${viewEntryUrl(entry.htmlPath, entry.location)}${hash}`;
     void entry.view.webContents
-      .loadURL(viewEntryUrl(entry.htmlPath, entry.location))
+      .loadURL(target)
       .catch(() => {
         // Load failures surface to the user as the tab's empty state; the view
         // stays cached so a plugin reload can retry into the same slot.
@@ -513,6 +561,7 @@ export class PluginViewHost {
       pluginId: request.pluginId,
       netDomains: request.netDomains,
       netAnyHost: request.netAnyHost,
+      allowOrigins: request.gatewayBase ? [request.gatewayBase] : [],
       onBlockedRequest: this.onBlockedRequest,
     });
 
@@ -531,6 +580,9 @@ export class PluginViewHost {
           `${PLUGIN_PANEL_LOCALE_ARGUMENT_PREFIX}${encodeURIComponent(request.locale)}`,
           `--pi-plugin-panel-theme=${request.theme}`,
           PLUGIN_PANEL_EMBEDDED_ARGUMENT,
+          ...(request.gatewayBase
+            ? [`${PLUGIN_PANEL_GATEWAY_ARGUMENT_PREFIX}${request.gatewayBase}`]
+            : []),
         ],
       },
     });

@@ -69,14 +69,14 @@ mod tests {
             .unwrap();
         drop(db);
 
-        // The open path must accept v28 and complete the v28 to v29 hop, not
-        // treat it as newer than supported.
+        // The open path must accept v28 and carry it through the full upgrade
+        // chain to the current schema, not treat it as newer than supported.
         let reopened = Database::open(&path).unwrap();
         let version: i64 = reopened
             .conn()
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 29);
+        assert_eq!(version, crate::db::SCHEMA_VERSION);
         let exists: i64 = reopened
             .conn()
             .query_row(

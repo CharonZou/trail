@@ -246,6 +246,7 @@ const CONTROL_OPERATION_SPECS: OperationSpec[] = [
   spec("pluginList", "plugin/list", "List installed plugins.", "read", []),
   spec("pluginSettingsGet", "plugin/settings/get", "Read plugin setting definitions.", "read", ["input"]),
   spec("pluginViews", "plugin/views", "List plugin-contributed views.", "read", []),
+  spec("pluginWorkbenches", "plugin/workbenches", "List plugin-contributed workbench surfaces.", "read", []),
   spec("pluginThemes", "plugin/themes", "List plugin themes.", "read", []),
   spec("pluginServices", "plugin/services", "List plugin service states.", "read", []),
   spec("mcpList", "mcp/list", "List user-owned MCP servers.", "read", ["query"]),

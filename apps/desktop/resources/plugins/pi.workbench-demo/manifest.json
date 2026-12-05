@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "id": "pi.workbench-demo",
+  "name": "编排模式（演示）",
+  "version": "0.1.2-demo",
+  "description": "智能体编排模式（演示）：岗位/部门/任务/审批、工作流与自动化、IM 渠道与治理概览，作为插件贡献的可切换工作模式。",
+  "author": "Trail",
+  "main": "main.js",
+  "contributes": {
+    "sessionSources": [
+      {
+        "id": "orchestration-sessions",
+        "label": {
+          "en": "Orchestration",
+          "zh-CN": "编排会话"
+        }
+      }
+    ],
+    "workbenches": [
+      {
+        "id": "orchestration",
+        "title": {
+          "en": "Orchestration",
+          "zh-CN": "智能体编排"
+        },
+        "description": {
+          "en": "Agent roles, tasks, approvals, workflows and automation in one orchestration surface.",
+          "zh-CN": "在一个编排界面内管理岗位、任务、审批、工作流与自动化。"
+        },
+        "entry": "views/index.html",
+        "order": 30,
+        "sessionSource": "orchestration-sessions",
+        "capabilities": [
+          "orchestration"
+        ],
+        "defaultRoute": "console"
+      }
+    ]
+  },
+  "permissions": [
+    "ui.view",
+    "models.list",
+    "assets.read",
+    "orchestration.read",
+    "orchestration.write",
+    "usage.read",
+    "session.create.own"
+  ],
+  "activationEvents": [
+    "onStartup"
+  ],
+  "engines": {
+    "piDesktop": ">=0.9.0"
+  },
+  "license": "MIT"
+}

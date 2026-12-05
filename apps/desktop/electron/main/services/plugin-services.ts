@@ -10,11 +10,16 @@ import {
   type BrowserState,
   type McpServerStatus,
   type ModelBinding,
+  type ProjectMemory,
+  type ProjectMemoryEntry,
   type ShortcutPlatform,
   type ThinkingLevel,
   type UiMessage,
+  type UserSkillRecord,
+  type UserSubagentRecord,
 } from "@trail/shared";
 import type {
+  PluginAssetSummary,
   PluginCompleteResult,
   PluginNativeNotificationInput,
   PluginNativeNotificationResult,
@@ -393,6 +398,7 @@ export function createPluginServices({
       import: (pluginId, input) => callPluginSessionHost("plugin.session.import", pluginId, input),
       importBatch: (pluginId, input) =>
         callPluginSessionHost("plugin.session.importBatch", pluginId, input),
+      create: (pluginId, input) => callPluginSessionHost("plugin.session.create", pluginId, input),
       rename: (pluginId, input) => callPluginSessionHost("plugin.session.rename", pluginId, input),
       delete: (pluginId, input) => callPluginSessionHost("plugin.session.delete", pluginId, input),
     },
@@ -405,6 +411,115 @@ export function createPluginServices({
     usage: {
       listTurns: (pluginId, input) =>
         callPluginSessionHost("plugin.usage.listTurns", pluginId, input),
+    },
+    // Read-only asset catalog: owned skills, subagents and memory entries as
+    // directory-level summaries. Bodies, local paths and internal timestamps
+    // are stripped here; the bridge exposes no write path.
+    assets: {
+      summary: async (): Promise<PluginAssetSummary> => {
+        const host = getHost();
+        if (!host?.isAvailable()) return { skills: [], subagents: [], memories: [] };
+        const workspacePath = getWorkspacePath();
+        try {
+          const [skillsResult, agentsResult, memoryResult] = await Promise.all([
+            host.call<{ skills?: UserSkillRecord[] }>("skills.list", {}),
+            host.call<{ subagents?: UserSubagentRecord[] }>("agents.list"),
+            workspacePath
+              ? host.call<{ memory?: ProjectMemory | null }>("project.memory.get", {
+                  path: workspacePath,
+                })
+              : Promise.resolve<{ memory?: ProjectMemory | null }>({}),
+          ]);
+          const skills = (skillsResult.skills ?? []).map((skill) => ({
+            id: skill.id,
+            name: skill.name,
+            ...(skill.description ? { description: skill.description } : {}),
+            enabled: Boolean(skill.enabled),
+          }));
+          const subagents = (agentsResult.subagents ?? []).map((agent) => ({
+            id: agent.id,
+            name: agent.name,
+            description: agent.description ?? "",
+            enabled: Boolean(agent.enabled),
+          }));
+          const memories = (memoryResult.memory?.entries ?? []).map(
+            (entry: ProjectMemoryEntry) => ({ id: entry.id, title: entry.title }),
+          );
+          return { skills, subagents, memories };
+        } catch (error) {
+          if (!isHostUnavailable(error)) throw error;
+          return { skills: [], subagents: [], memories: [] };
+        }
+      },
+      // Read-only asset center listings: the runtime gates every method against
+      // `assets.read` before reaching here; the whitelisted list call forwards
+      // unchanged to host-core's asset RPC. No mutation path is exposed.
+      list: async (
+        pluginId: string,
+        method: string,
+        input: Record<string, unknown>,
+      ): Promise<unknown> => {
+        const host = getHost();
+        if (!host?.isAvailable()) {
+          throw Object.assign(new Error("host unavailable"), {
+            code: "UNSUPPORTED",
+          });
+        }
+        try {
+          return await host.call(method, { ...input, pluginId });
+        } catch (error) {
+          if (!isHostUnavailable(error)) throw error;
+          throw Object.assign(new Error("host unavailable"), {
+            code: "UNSUPPORTED",
+          });
+        }
+      },
+    },
+    // Orchestration directory: the runtime gates read methods against
+    // `orchestration.read` and write/decision methods against `orchestration.write`
+    // before reaching here; each side forwards its whitelisted call to host-core's
+    // orchestration RPC unchanged.
+    orchestration: {
+      list: async (
+        pluginId: string,
+        method: string,
+        input: Record<string, unknown>,
+      ): Promise<unknown> => {
+        const host = getHost();
+        if (!host?.isAvailable()) {
+          throw Object.assign(new Error("host unavailable"), {
+            code: "UNSUPPORTED",
+          });
+        }
+        try {
+          return await host.call(method, { ...input, pluginId });
+        } catch (error) {
+          if (!isHostUnavailable(error)) throw error;
+          throw Object.assign(new Error("host unavailable"), {
+            code: "UNSUPPORTED",
+          });
+        }
+      },
+      write: async (
+        pluginId: string,
+        method: string,
+        input: Record<string, unknown>,
+      ): Promise<unknown> => {
+        const host = getHost();
+        if (!host?.isAvailable()) {
+          throw Object.assign(new Error("host unavailable"), {
+            code: "UNSUPPORTED",
+          });
+        }
+        try {
+          return await host.call(method, { ...input, pluginId });
+        } catch (error) {
+          if (!isHostUnavailable(error)) throw error;
+          throw Object.assign(new Error("host unavailable"), {
+            code: "UNSUPPORTED",
+          });
+        }
+      },
     },
     complete: async (input): Promise<PluginCompleteResult> => {
       if (!getHost()) {

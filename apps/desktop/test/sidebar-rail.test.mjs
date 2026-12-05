@@ -14,10 +14,13 @@ const globalStyles = await loadStyles();
 test("a collapsed shell keeps the left column as an icon rail", () => {
   // The expanded branch still owns the sidebar and its exit animation; only the
   // fully collapsed state swaps in the rail, so the wipe never animates two
-  // plates at once.
-  assert.match(appSource, /!sidebarCollapsed \|\| sidebarExiting \?/);
-  assert.match(appSource, /\) : \(\n\s*\/\* Collapsed: the icon rail[\s\S]*?<SidebarRail/);
-  assert.match(appSource, /<SidebarRail className=\{sidebarEntering \? "is-entering" : undefined\} \/>/);
+  // plates at once. A plugin workbench that takes over the shell hides both.
+  assert.match(appSource, /!takeOver && \(!sidebarCollapsed \|\| sidebarExiting\) \?/);
+  assert.match(appSource, /: !takeOver \? \(\n\s*\/\* Collapsed: the icon rail[\s\S]*?<SidebarRail/);
+  assert.match(
+    appSource,
+    /<SidebarRail className=\{cx\(isOrchestrationMode && "is-orchestration-mode", sidebarEntering && "is-entering"\)\} \/>/,
+  );
 });
 
 test("the rail exposes every destination as a 36px seat", () => {
@@ -45,9 +48,12 @@ test("the rail marks the current page with the shared active tile", () => {
 });
 
 test("the rail carries the same destinations and footer cluster as the sidebar", () => {
-  for (const navId of ["home", "assets", "plugins", "knowledge", "apps"]) {
-    const target = navId === "home" ? "chat" : navId;
-    assert.match(railSource, new RegExp(`item\\("${target}", "${navId}"`));
+  // Both faces render the active mode's navigation list, so collapsing can
+  // never show a different destination set than the expanded sidebar.
+  assert.match(railSource, /workbenchNavigation\(activeWorkbench\)\.map/);
+  assert.match(railSource, /item\(target, target, entry\.label, entry\.icon\)/);
+  for (const navId of ["plugins", "orchestration", "tasks", "workflows", "bots", "automation", "knowledge", "assets", "apps"]) {
+    assert.match(railSource, new RegExp(`${navId}: \\{ label:`));
   }
   for (const navId of ["settings", "scheduled"]) {
     assert.match(railSource, new RegExp(`item\\("${navId}", "${navId}"`));
@@ -59,7 +65,7 @@ test("the rail carries the same destinations and footer cluster as the sidebar",
     /\.sidebar-rail \.notification-trigger\s*\{[\s\S]*?height:\s*36px/,
   );
   // Pressing the current destination steps back, never traps the user.
-  assert.match(railSource, /if \(page === target\)[\s\S]*?canNavBack\(\)[\s\S]*?navBack\(\)/);
+  assert.match(railSource, /activateWorkbenchNavigation\(\{/);
 });
 
 test("both window frames read the rail on the shell ground", () => {

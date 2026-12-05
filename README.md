@@ -48,19 +48,24 @@ Your projects, transcripts, settings and credentials stay on your machine in a
 SQLite database owned by a Rust host core. Models are interchangeable: cloud
 providers, local runtimes and OAuth-backed accounts join the same workflow.
 
-> **Current release line: 1.0.5 (Early Preview).**
+> **Current release line: 1.0.6 (Early Preview).**
 
 ## Capabilities
 
-* **Knowledge base (1.0.5).** Libraries sit behind a first-class sidebar
-  destination: the hub reports library, document and chunk totals with an
-  availability read-out next to index health, access trend and recent activity.
-  Each library opens into a searchable document list that imports text, PDF and
-  DOCX files a batch at a time, reports duplicates instead of storing them
-  twice, and keeps a per-library activity log; clicking a document reads its
-  indexed text as Markdown in the same window. Search answers offline from a
-  local full-text index, semantic search is optional and falls back with a
-  stated reason, and agents query a library through a built-in tool.
+* **Orchestration mode (1.0.6).** A bundled mode in the marketplace switches
+  Trail's own shell into an orchestration surface: a workbench with a live
+  command composer, tasks that carry approvals and run through a scheduler,
+  reusable workflows, BOT roles, automation rules, and knowledge, assets and
+  agent applications grouped with them. Leaving the mode, or disabling it,
+  keeps every task, session, library and asset.
+* **Knowledge workbench (1.0.6).** Inside orchestration mode a library opens as
+  documents, search, ask, wiki and graph: a file tree and outline on one side,
+  document health, index status, related documents and activity on the other.
+  Documents are read and edited in place, saving rebuilds their indexed chunks,
+  and ask answers only from retrieved passages with numbered citations that open
+  the source. Import still accepts text, PDF and DOCX in batches, reports
+  duplicates instead of storing them twice, and search answers offline from a
+  local full-text index.
 * **Agent applications (1.0.5).** Register a web URL or a local folder and open
   it in the work-panel browser; each entry remembers when it was last opened,
   and a folder that loses its `index.html` stays listed as unavailable.
@@ -174,14 +179,15 @@ pnpm dist
 
 On Windows, `start-dev.cmd` performs the same startup steps in one click.
 
-## Latest release: 1.0.5
+## Latest release: 1.0.6
 
-Released 2026-11-24. 1.0.5 continues the 1.0.x early-preview line; the version
-log in **Settings → About** lists 1.0.1 through 1.0.5 in detail, and earlier
+Released 2026-12-06. 1.0.6 continues the 1.0.x early-preview line; the version
+log in **Settings → About** lists 1.0.1 through 1.0.6 in detail, and earlier
 history is intentionally omitted.
 
 | Version | Highlights |
 | --- | --- |
+| **1.0.6** | Orchestration mode as a Trail-native surface (workbench, task center with approvals and a scheduler, workflows, BOT roles, automation), knowledge workbench (documents, ask with citations, wiki, graph, in-place editing), asset profile/affect/experience/journal/benchmark lists, marketplace plugin marks and built-in marking, plugin workbenches, session sources and read-only asset/orchestration bridges |
 | **1.0.5** | Knowledge base (hub, searchable libraries, batch import, in-app document reader, offline full-text and optional semantic search, agent tool), Agent applications opened in the work-panel browser, titlebar back/forward, Fast mode, prompt-cache-stable runtime rebuilds, Chinese IME slash fix, regenerated-prompt ordering, faster inline visualizations |
 | **1.0.4** | Asset center (overview, memory, skills, subagents, JSON backup), configurable startup appearance, app icon and chrome theme, Trail data-directory adoption for existing installs |
 | **1.0.3** | Whole-window versus floating-card layout, settings page as a sheet, thinking-effort slider with `Ctrl+T`, provider brand marks, open a project in VS Code / Trae / IntelliJ IDEA |

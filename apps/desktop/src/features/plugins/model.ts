@@ -71,6 +71,7 @@ export const PERMISSION_RISK: Record<string, RiskTier> = {
   "mcp.server.remote": "high",
   "background.service": "medium",
   "session.read.own": "medium",
+  "session.create.own": "medium",
   "session.update.own": "medium",
   "composer.transform": "medium",
   // Writes user-facing text into a draft the user may send, but only when the
@@ -78,6 +79,14 @@ export const PERMISSION_RISK: Record<string, RiskTier> = {
   "composer.suggest": "medium",
   // Per-turn counters and session titles only, per the usage.read matrix row.
   "usage.read": "medium",
+  // Directory-level skill/subagent/memory summaries only, per the assets.read
+  // matrix row; no body, local path or internal state.
+  "assets.read": "medium",
+  // Read-only orchestration directory (roles/departments/tasks/approvals);
+  // the write/decision path stays out of this scope.
+  "orchestration.read": "medium",
+  // Create/update/delete roles, departments and tasks, and decide approvals.
+  "orchestration.write": "high",
   // Two capabilities that reach outside Trail's own window or read its
   // live audio stream sit at the top tier with the other outbound paths.
   "net.websocket": "high",
@@ -217,12 +226,6 @@ export function showsVerifiedBadge(entry?: { trust?: string; verified?: boolean 
   if (!entry) return false;
   if (entry.trust) return entry.trust === "verified";
   return !!entry.verified;
-}
-
-/** Single-glyph stand-in for a marketplace icon we deliberately do not fetch. */
-export function monogram(name: string): string {
-  const first = [...name.trim()][0];
-  return first ? first.toLocaleUpperCase() : "?";
 }
 
 export function matchesQuery(query: string, ...fields: Array<string | undefined>): boolean {

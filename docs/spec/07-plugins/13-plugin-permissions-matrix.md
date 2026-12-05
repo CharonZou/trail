@@ -51,9 +51,13 @@ Provide a permission–capability–risk–default-policy reference table for re
 | `session.autoTitle` | high | `pi.session.getAutoTitleContext`, `pi.session.setAutoTitle` | Confirm at install | First user prompt (≤1,000 chars) and first assistant reply (≤500 chars) only, for default-titled sessions; title writes are compare-and-set. It does not grant transcript reads |
 | `session.import` | high | `pi.session.import`, `pi.session.importBatch` | Confirm at install | Imports only into the calling plugin's declared session sources; bounded and rate-limited |
 | `session.read.own` | medium | `pi.session.list`, `pi.session.get`, `pi.session.listMessages` | Confirm at install | Reads only sessions imported by the calling plugin; no cross-plugin access |
+| `session.create.own` | medium | `pi.session.create` | Confirm at install | Creates a session bound to the calling plugin's declared source and optional orchestration role/kind/task link; no cross-plugin access |
 | `session.update.own` | medium | `pi.session.rename` | Confirm at install | Renames only the calling plugin's active imported sessions |
 | `session.delete.own` | high | `pi.session.delete` | Confirm at install | Trash/purge only the calling plugin's imported sessions; rate-limited |
 | `usage.read` | medium | `pi.usage.listTurns` | Confirm at install | Read-only listing of completed-turn facts (per-turn token counters and identifiers, keyset-paginated); no message body and no write path |
+| `assets.read` | medium | `pi.assets.summary`; `assets.listProfiles` / `listAffects` / `listExperiences` / `listJournals` / `listBenchmarks` | Confirm at install | Directory-level summaries of owned skills, subagents and memory entries (id/name/description/enabled), plus read-only listings of the asset center profile, affect, experience, journal and benchmark directories; no document body, local path, scope or internal state, and no create/update/delete path |
+| `orchestration.read` | medium | `orchestration.listRoles` / `listDepartments` / `listTasks` / `listApprovals` / `listWorkflows` / `listWorkflowRuns` / `listAutomations` / `listAutomationRuns` / `listChannels` / `listChannelRuns` | Confirm at install | Read-only listing of the shared role, department, task, approval, workflow, automation and channel directories and their run records; no create/update/delete/decide path |
+| `orchestration.write` | high | role: `createRole` / `updateRole` / `deleteRole`; department: `createDepartment` / `updateDepartment` / `deleteDepartment`; task: `createTask` / `updateTask` / `deleteTask`; approval: `createApproval` / `decideApproval`; workflow: `createWorkflow` / `updateWorkflow` / `deleteWorkflow` / `createWorkflowRun`; automation: `createAutomation` / `updateAutomation` / `deleteAutomation` / `createAutomationRun`; channel: `createChannel` / `updateChannel` / `deleteChannel` / `createChannelRun` | Confirm at install | Mutates the shared role, department, task, workflow, automation and channel directories, records workflow/automation/channel runs, and decides approvals; approvals can only be decided while `pending`, decision mutations are audited. Separate from the read scope |
 | `agent.complete` | high | `pi.agent.complete` | Confirm at install | Host-owned one-shot; spends user quota; `includeSessionContext` also needs `session.read` |
 | `speech.adapter.register` | high | `pi.speech.registerAdapter` / `unregisterAdapter` | Confirm at install | Registers a speech protocol. Handles stay in the guest; HTTP plans are executed by the host with the bound provider key and must stay on that origin. Built-in protocol ids are reserved |
 
@@ -162,9 +166,13 @@ so "Modify the files it lists" is followed by the list.
 | `session.read` | Read the current conversation sent to the model | 读取当前发给模型的对话 |
 | `session.import` | Import bounded session history into your declared sources | 导入受限的会话历史到已声明的数据源 |
 | `session.read.own` | Read sessions imported by this plugin | 读取此插件导入的会话 |
+| `session.create.own` | Create a session bound to this plugin's source | 创建绑定到此插件数据源的会话 |
 | `session.update.own` | Rename sessions imported by this plugin | 重命名此插件导入的会话 |
 | `session.delete.own` | Trash or purge sessions imported by this plugin | 将此插件导入的会话移入回收站或清除 |
 | `usage.read` | Read usage statistics | 读取用量统计 |
+| `assets.read` | Read owned skill, subagent and memory summaries, and asset center profile/affect/experience/journal/benchmark listings | 读取所属技能、子代理与记忆摘要，以及资产中心画像/情感/经验/反思/对标目录列表 |
+| `orchestration.read` | Read shared orchestration roles, departments, tasks, approvals, workflows, automations and channels and their runs | 读取共享的岗位、部门、任务、审批、工作流、自动化与渠道目录及其运行记录 |
+| `orchestration.write` | Create, update or delete orchestration roles, departments, tasks, workflows, automations and channels; record runs; decide approvals | 创建、修改或删除编排岗位、部门、任务、工作流、自动化与渠道；记录运行；处理审批决策 |
 | `agent.complete` | Run a one-shot completion with your models | 用你的模型发起一次补全 |
 | `composer.transform` | Transform text in the Composer | 转换输入框中的文本 |
 | `composer.suggest` | Offer a suggestion in the Composer | 在输入框中给出建议 |

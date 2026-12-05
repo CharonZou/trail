@@ -2,6 +2,24 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "1.0.6",
+    date: "2026-12-06",
+    highlights: [
+      "A orquestração passa a ser um modo nativo do Trail: um cartão incluído no mercado o ativa, a estrutura muda para páginas que o próprio Trail renderiza e a saída fica em um controle no rodapé da barra lateral do modo.",
+      "A superfície comum mantém apenas Extensões como destino funcional; base de conhecimento, ativos e aplicativos de agente vão para a orquestração, com dados e código onde estavam.",
+      "A bancada de orquestração abre com um compositor de comandos e números ao vivo de tarefas em execução, BOTs ativos, aprovações pendentes e execuções registradas, ao lado da equipe de agentes, dos departamentos e de uma tendência de sete dias lida do host-core.",
+      "As tarefas percorrem uma máquina de estados completa, da caixa de entrada e planejamento até a aprovação e a conclusão ou falha, mantêm a sessão do Trail a um clique e registram cada decisão de aprovação; uma tarefa aprovada é enviada por um agendador de trinta segundos a um turno real de conversa, e um turno que passa de dez minutos ou uma tarefa órfã após reiniciar é marcado como falho em vez de ficar em execução.",
+      "Os fluxos salvam um processo comprovado como nós JSON reutilizáveis, com gatilhos manual, agendado ou webhook e histórico de execuções, enquanto as regras de automação unem um gatilho cron ou de evento a uma ação JSON e ainda passam pela aprovação.",
+      "Os BOTs descrevem papéis de agente, não contas: departamento, cargo, modelo, autonomia desde aprovar tudo até autonomia total, último heartbeat e canais conectados.",
+      "O conhecimento vira uma bancada com documentos, busca, perguntas, wiki e grafo em uma só superfície, junto de árvore de arquivos, sumário, saúde do documento, estado do índice, documentos relacionados e atividade por documento.",
+      "Um documento da biblioteca pode ser editado no lugar; salvar reescreve seus trechos indexados, e a aba de perguntas responde apenas com trechos recuperados, citando-os como links [1] que abrem o documento de origem.",
+      "A wiki reconstrói páginas a partir dos textos guardados, e o grafo desenha arestas de pasta, link Markdown e termo compartilhado para até 220 documentos, com o limite informado.",
+      "O centro de ativos ganha listas somente leitura de perfil, afeto, experiência, reflexão e avaliação sobre as novas tabelas, e gerencia habilidades e subagentes em uma única aba.",
+      "Cada plugin do mercado agora tem uma marca derivada da cor da categoria e das palavras do nome, exibida em cartões, detalhes, no iniciador e nas linhas instaladas; um plugin incluído pode ser marcado como integrado e passa a ser apenas desativável.",
+      "Plugins podem contribuir com uma bancada e declarar fontes de sessão, de modo que conversas importadas se agrupem por fonte e por tarefa, BOT ou chat, e páginas de painel leem resumos de ativos e diretórios de orquestração conforme suas permissões; sair, desativar ou remover um modo apenas retira seus pontos de entrada, enquanto tarefas, sessões, bibliotecas e ativos permanecem.",
+    ],
+  },
+  {
     version: "1.0.5",
     date: "2026-11-24",
     highlights: [

@@ -9,13 +9,13 @@ import type {
 } from "@trail/shared";
 import { api } from "../lib/api";
 import { OverlayBackdrop } from "../components/OverlayBackdrop";
-import { Button, Input, Select, Textarea, portalOverlay } from "../components/ui";
+import { Button, Input, Select, Textarea, cx, portalOverlay } from "../components/ui";
 import { useAppStore } from "../stores/app-store";
 import {
   KnowledgeHub,
   type KnowledgeAssistantAction,
 } from "./knowledge/KnowledgeHub";
-import { KnowledgeLibraryDetail } from "./knowledge/KnowledgeLibraryDetail";
+import { KnowledgeWorkbench } from "./knowledge/workbench/KnowledgeWorkbench";
 
 type LibraryDraft = {
   name: string;
@@ -42,6 +42,78 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+type ProviderOption = { id: string; label: string };
+
+function LibraryDraftFields({
+  draft,
+  onChange,
+  providers,
+}: {
+  draft: LibraryDraft;
+  onChange: (next: LibraryDraft) => void;
+  providers: ProviderOption[];
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <label className="knowledge-field">
+        <span>{t("knowledge.name")}</span>
+        <Input
+          value={draft.name}
+          autoFocus
+          placeholder={t("knowledge.namePlaceholder")}
+          onChange={(event) => onChange({ ...draft, name: event.target.value })}
+        />
+      </label>
+      <label className="knowledge-field">
+        <span>{t("knowledge.description")}</span>
+        <Textarea
+          rows={2}
+          value={draft.description}
+          placeholder={t("knowledge.descriptionPlaceholder")}
+          onChange={(event) => onChange({ ...draft, description: event.target.value })}
+        />
+      </label>
+      <label className="knowledge-check">
+        <input
+          type="checkbox"
+          checked={draft.semanticEnabled}
+          onChange={(event) => onChange({ ...draft, semanticEnabled: event.target.checked })}
+        />
+        <span>{t("knowledge.semanticToggle")}</span>
+      </label>
+      {draft.semanticEnabled ? (
+        <div className="knowledge-field-row">
+          <label className="knowledge-field">
+            <span>{t("knowledge.provider")}</span>
+            <Select
+              value={draft.embeddingProviderId}
+              onChange={(event) =>
+                onChange({ ...draft, embeddingProviderId: event.target.value })
+              }
+            >
+              <option value="">{t("knowledge.providerDefault")}</option>
+              {providers.map((provider) => (
+                <option key={provider.id} value={provider.id}>
+                  {provider.label}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="knowledge-field">
+            <span>{t("knowledge.model")}</span>
+            <Input
+              value={draft.embeddingModel}
+              placeholder={t("knowledge.modelPlaceholder")}
+              onChange={(event) => onChange({ ...draft, embeddingModel: event.target.value })}
+            />
+          </label>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * Knowledge page shell: loads the overview (libraries, recent activity, visit
  * trend), owns the write dialogs, and switches between the hub and one
@@ -61,6 +133,8 @@ export function KnowledgePage() {
   const [documentsLoading, setDocumentsLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<LibraryDraft | null>(null);
+  const [settingsLibrary, setSettingsLibrary] = useState<KnowledgeLibrary | null>(null);
+  const [settingsDraft, setSettingsDraft] = useState<LibraryDraft | null>(null);
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteTitle, setNoteTitle] = useState("");
   const [noteText, setNoteText] = useState("");
@@ -179,6 +253,17 @@ export function KnowledgePage() {
     }
   };
 
+  const openLibrarySettings = (library: KnowledgeLibrary): void => {
+    setSettingsLibrary(library);
+    setSettingsDraft({
+      name: library.name,
+      description: library.description,
+      semanticEnabled: library.semanticEnabled,
+      embeddingProviderId: library.embeddingProviderId ?? "",
+      embeddingModel: library.embeddingModel ?? "",
+    });
+  };
+
   const deleteLibrary = async (library: KnowledgeLibrary): Promise<void> => {
     if (!window.confirm(t("knowledge.confirmDeleteLibrary", { name: library.name }))) return;
     setBusy(true);
@@ -274,6 +359,34 @@ export function KnowledgePage() {
     }
   };
 
+  const saveLibrarySettings = async (rebuild: boolean): Promise<void> => {
+    if (!settingsLibrary || !settingsDraft) return;
+    const name = settingsDraft.name.trim();
+    if (!name) return;
+    setBusy(true);
+    try {
+      const result = await api.knowledgeUpdateLibrary({
+        id: settingsLibrary.id,
+        name,
+        description: settingsDraft.description.trim(),
+        semanticEnabled: settingsDraft.semanticEnabled,
+        embeddingProviderId: settingsDraft.embeddingProviderId || null,
+        embeddingModel: settingsDraft.embeddingModel.trim() || null,
+      });
+      setLibraries((current) =>
+        current.map((library) => (library.id === result.library.id ? result.library : library)),
+      );
+      setSettingsLibrary(null);
+      setSettingsDraft(null);
+      await refreshAfterWrite(result.library.id);
+      if (rebuild) await runIndex(result.library);
+    } catch (error) {
+      showToast(errorText(error), { variant: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const runAssistantAction = (action: KnowledgeAssistantAction): void => {
     if (libraries.length === 0) return;
     if (action === "search") {
@@ -310,12 +423,13 @@ export function KnowledgePage() {
 
   return (
     <div className="route-scroll">
-      <div className="page-frame knowledge-page">
+      <div className={cx("page-frame", "knowledge-page", selected && "is-workbench")}>
         {selected ? (
-          <KnowledgeLibraryDetail
+          <KnowledgeWorkbench
             key={selected.id}
             library={selected}
             documents={documents}
+            activities={activities}
             loading={documentsLoading}
             busy={busy}
             autoFocusSearch={detailIntent.autoFocusSearch}
@@ -324,9 +438,15 @@ export function KnowledgePage() {
             onImport={() => void importFiles(selected.id)}
             onAddNote={() => setNoteOpen(true)}
             onIndex={() => void runIndex(selected)}
+            onOpenSettings={() => openLibrarySettings(selected)}
             onDeleteLibrary={() => void deleteLibrary(selected)}
             onDeleteDocument={(document) => void deleteDocument(document)}
-            onSearchFinished={refreshActivities}
+            onDocumentUpdated={(document) =>
+              setDocuments((current) =>
+                current.map((row) => (row.id === document.id ? document : row)),
+              )
+            }
+            onSaveFinished={refreshActivities}
           />
         ) : (
           <KnowledgeHub
@@ -359,64 +479,11 @@ export function KnowledgePage() {
                 aria-label={t("knowledge.newLibrary")}
               >
                 <h2>{t("knowledge.newLibrary")}</h2>
-                <label className="knowledge-field">
-                  <span>{t("knowledge.name")}</span>
-                  <Input
-                    value={draft.name}
-                    autoFocus
-                    placeholder={t("knowledge.namePlaceholder")}
-                    onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-                  />
-                </label>
-                <label className="knowledge-field">
-                  <span>{t("knowledge.description")}</span>
-                  <Textarea
-                    rows={2}
-                    value={draft.description}
-                    placeholder={t("knowledge.descriptionPlaceholder")}
-                    onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-                  />
-                </label>
-                <label className="knowledge-check">
-                  <input
-                    type="checkbox"
-                    checked={draft.semanticEnabled}
-                    onChange={(event) =>
-                      setDraft({ ...draft, semanticEnabled: event.target.checked })
-                    }
-                  />
-                  <span>{t("knowledge.semanticToggle")}</span>
-                </label>
-                {draft.semanticEnabled ? (
-                  <div className="knowledge-field-row">
-                    <label className="knowledge-field">
-                      <span>{t("knowledge.provider")}</span>
-                      <Select
-                        value={draft.embeddingProviderId}
-                        onChange={(event) =>
-                          setDraft({ ...draft, embeddingProviderId: event.target.value })
-                        }
-                      >
-                        <option value="">{t("knowledge.providerDefault")}</option>
-                        {providers.map((provider) => (
-                          <option key={provider.id} value={provider.id}>
-                            {provider.label}
-                          </option>
-                        ))}
-                      </Select>
-                    </label>
-                    <label className="knowledge-field">
-                      <span>{t("knowledge.model")}</span>
-                      <Input
-                        value={draft.embeddingModel}
-                        placeholder={t("knowledge.modelPlaceholder")}
-                        onChange={(event) =>
-                          setDraft({ ...draft, embeddingModel: event.target.value })
-                        }
-                      />
-                    </label>
-                  </div>
-                ) : null}
+                <LibraryDraftFields
+                  draft={draft}
+                  onChange={(next) => setDraft(next)}
+                  providers={providers}
+                />
                 <div className="knowledge-modal-actions">
                   <Button size="sm" onClick={() => setDraft(null)}>
                     {t("knowledge.cancel")}
@@ -429,6 +496,68 @@ export function KnowledgePage() {
                   >
                     {t("knowledge.create")}
                   </Button>
+                </div>
+              </div>
+            </OverlayBackdrop>,
+          )
+        : null}
+
+      {settingsLibrary && settingsDraft
+        ? portalOverlay(
+            <OverlayBackdrop className="overlay knowledge-modal-backdrop" role="presentation">
+              <div
+                className="dialog knowledge-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-label={t("knowledge.workbench.settings.title", {
+                  name: settingsLibrary.name,
+                })}
+              >
+                <h2>
+                  {t("knowledge.workbench.settings.title", { name: settingsLibrary.name })}
+                </h2>
+                <LibraryDraftFields
+                  draft={settingsDraft}
+                  onChange={(next) => setSettingsDraft(next)}
+                  providers={providers}
+                />
+                <p className="kw-settings-note">
+                  {settingsDraft.semanticEnabled
+                    ? t("knowledge.workbench.settings.indexHint")
+                    : t("knowledge.workbench.settings.keywordHint")}
+                </p>
+                <div className="knowledge-modal-actions">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setSettingsLibrary(null);
+                      setSettingsDraft(null);
+                    }}
+                  >
+                    {t("knowledge.cancel")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={busy || !settingsDraft.name.trim()}
+                    onClick={() => void saveLibrarySettings(false)}
+                  >
+                    {t("knowledge.save")}
+                  </Button>
+                  {settingsDraft.semanticEnabled ? (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={
+                        busy ||
+                        !settingsDraft.name.trim() ||
+                        !settingsDraft.embeddingProviderId ||
+                        !settingsDraft.embeddingModel.trim()
+                      }
+                      onClick={() => void saveLibrarySettings(true)}
+                    >
+                      {t("knowledge.workbench.settings.saveAndIndex")}
+                    </Button>
+                  ) : null}
                 </div>
               </div>
             </OverlayBackdrop>,

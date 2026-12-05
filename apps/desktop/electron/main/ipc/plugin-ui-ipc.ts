@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { IPC, type PluginScenicThemesDestinationMeta, type PluginViewMeta } from "@trail/shared";
+import { dirname, join } from "node:path";
+import { IPC, type PluginScenicThemesDestinationMeta, type PluginViewMeta, type PluginWorkbenchMeta } from "@trail/shared";
 import { normalizeThemeAssetPath, pluginThemeId, resolvePluginLocalizedString, themeAssetUrl } from "@trail/plugin-sdk";
 import type { BrowserHost } from "../browser-host";
 import { BROWSER_PLUGIN_ID, BROWSER_VIEW_ID } from "../browser-host";
@@ -8,7 +8,10 @@ import type { PluginRuntime } from "../plugin-runtime";
 import { resolveInsidePlugin as resolveInsidePluginRoot } from "../plugin-runtime";
 import { PluginViewHost, pluginViewKey } from "../plugin-view-host";
 import { PluginPanelHost } from "../plugin-panel-host";
-import type { PluginPanelTheme } from "../../shared/plugin-panel-chrome";
+import {
+  PLUGIN_PANEL_SHELL_EXIT_CHANNEL,
+  type PluginPanelTheme,
+} from "../../shared/plugin-panel-chrome";
 import type { IpcRegistrar } from "./types";
 import { pluginProviderCatalogEntries } from "../plugin-provider-catalog";
 import { createSessionPushGate } from "../plugin-session-push-gate";
@@ -17,6 +20,7 @@ import {
   type PluginComposerSuggestionRefusal,
 } from "@trail/plugin-sdk";
 import type { ComposerSuggestionAnswer } from "../services/composer-suggestion";
+import { startShellGateway, type ShellGateway } from "../shell-gateway";
 
 export type PluginUiIpcDependencies = {
   registrar: IpcRegistrar;
@@ -56,6 +60,22 @@ export function registerPluginUiIpc({
 }: PluginUiIpcDependencies): void {
   const handle = (channel: string, fn: (...args: any[]) => Promise<any>) => {
     registrar.handle(channel, fn);
+  };
+
+  /**
+   * One gateway per shell workbench, started on first open and kept for the
+   * plugin's lifetime so a second visit does not re-bind a port or lose the
+   * bundle's cached state. A view that outlives an uninstall is never reopened
+   * (the load check above rejects it), and the gateway is reclaimed then.
+   */
+  const shellGateways = new Map<string, Promise<ShellGateway>>();
+  const reclaimDeadGateways = (): void => {
+    for (const [key, started] of shellGateways) {
+      const pluginId = key.slice(0, key.indexOf("/"));
+      if (plugins.getLoaded(pluginId)) continue;
+      shellGateways.delete(key);
+      void started.then((gateway) => gateway.stop()).catch(() => {});
+    }
   };
   /**
    * The newest selection the shell reported, so a slower invoke that lands
@@ -194,6 +214,144 @@ export function registerPluginUiIpc({
         a.viewId.localeCompare(b.viewId),
     );
   });
+
+  /**
+   * Top-level workbench surfaces a plugin contributes to the sidebar switcher.
+   * Filtered the same way as views: permission, activation scope, and entry
+   * existence, so a missing entry never becomes a blank main area.
+   */
+  handle(IPC.invoke.pluginWorkbenches, async () => {
+    const workspacePath = currentWorkspacePath();
+    const workbenches: PluginWorkbenchMeta[] = [];
+    for (const loaded of plugins.listLoaded()) {
+      const pluginId = loaded.manifest.id;
+      if (!loaded.permissions.has("ui.view")) continue;
+      if (!pluginActiveInProject(pluginId, workspacePath)) continue;
+      const contributed = loaded.manifest.contributes?.workbenches ?? [];
+      contributed.forEach((workbench, index) => {
+        if (!workbench?.id) return;
+        if (workbench.native !== true && !workbench.entry) return;
+        if (workbench.entry && !existsSync(join(loaded.path, workbench.entry))) return;
+        workbenches.push({
+          pluginId,
+          workbenchId: workbench.id,
+          ref: pluginViewKey(pluginId, workbench.id),
+          title: resolvePluginLocalizedString(
+            workbench.title,
+            getUpdaterLocale(),
+            workbench.id,
+          ),
+          pluginName: loaded.manifest.name,
+          icon: workbench.icon,
+          description: resolvePluginLocalizedString(
+            workbench.description,
+            getUpdaterLocale(),
+            workbench.id,
+          ) || undefined,
+          order: Number.isFinite(workbench.order) ? Number(workbench.order) : index,
+          entry: workbench.entry,
+          native: workbench.native === true,
+          sessionSource:
+            typeof workbench.sessionSource === "string" && workbench.sessionSource.trim()
+              ? workbench.sessionSource
+              : undefined,
+          capabilities: Array.isArray(workbench.capabilities)
+            ? workbench.capabilities.filter(
+                (capability): capability is string =>
+                  typeof capability === "string" && capability.trim().length > 0,
+              )
+            : [],
+          defaultRoute:
+            typeof workbench.defaultRoute === "string" && workbench.defaultRoute.trim()
+              ? workbench.defaultRoute
+              : undefined,
+          shell: workbench.shell === true,
+        });
+      });
+    }
+    return workbenches.sort(
+      (a, b) =>
+        a.order - b.order ||
+        a.pluginName.localeCompare(b.pluginName) ||
+        a.workbenchId.localeCompare(b.workbenchId),
+    );
+  });
+
+  /**
+   * Create or reuse a plugin workbench's isolated web contents. The workbench
+   * reuses the same `PluginViewHost` lifecycle as docked views; the renderer
+   * follows with `setBounds` / `setVisible` once it has measured the main area.
+   */
+  handle(
+    IPC.invoke.pluginWorkbenchOpen,
+    async (payload: { pluginId?: string; workbenchId?: string }) => {
+      const pluginId = String(payload?.pluginId ?? "");
+      const workbenchId = String(payload?.workbenchId ?? "");
+      const loaded = plugins.getLoaded(pluginId);
+      if (!loaded) throw new Error("plugin not loaded");
+      if (!loaded.permissions.has("ui.view")) {
+        throw new Error("PERMISSION_DENIED: ui.view");
+      }
+      if (!pluginActiveInProject(pluginId, currentWorkspacePath())) {
+        throw new Error("plugin is not active in this project");
+      }
+      const workbench = (loaded.manifest.contributes?.workbenches ?? []).find(
+        (candidate) => candidate?.id === workbenchId,
+      );
+      if (!workbench) throw new Error("plugin has no such workbench");
+      if (workbench.native === true || !workbench.entry) {
+        throw new Error("native workbench has no hosted entry");
+      }
+      const htmlPath = join(loaded.path, workbench.entry);
+      if (!existsSync(htmlPath)) throw new Error("workbench entry missing");
+
+      // A shell workbench ships a full front-end bundle: the host answers the
+      // bundle's own HTTP contract on a loopback port and hands the base URL to
+      // the page through the preload bridge. The bundle itself is untouched.
+      let gatewayBase: string | undefined;
+      if (workbench.shell === true) {
+        reclaimDeadGateways();
+        const key = pluginViewKey(pluginId, workbenchId);
+        let started = shellGateways.get(key);
+        if (!started) {
+          started = startShellGateway({
+            root: dirname(htmlPath),
+            // The bundle opens on the workspace surface rather than its own
+            // first-run tour, and carries this product's name in the title.
+            entryRoute: workbench.defaultRoute,
+            productName: loaded.manifest.name,
+            exitLabel: getUpdaterLocale().toLowerCase().startsWith("zh")
+              ? "退出编排模式"
+              : "Exit to Trail",
+            onUnimplemented: (method, path) => {
+              console.info(`[shell-gateway] unimplemented ${method} ${path}`);
+            },
+          });
+          shellGateways.set(key, started);
+        }
+        gatewayBase = (await started).baseUrl;
+      }
+
+      pluginViews.open({
+        pluginId,
+        viewId: workbenchId,
+        locale: getUpdaterLocale(),
+        theme: getPluginPanelTheme(),
+        htmlPath,
+        // The declared default secondary route travels through the same
+        // `piViewOpen` location channel as docked views; the host treats it as
+        // opaque and the workbench page resolves it against its own routes.
+        location: workbench.defaultRoute,
+        // A shell bundle runs its own router, so the declared route is handed
+        // over as the entry fragment rather than a host subject query.
+        entryHash: workbench.shell === true ? workbench.defaultRoute : undefined,
+        gatewayBase,
+        netDomains: loaded.manifest.net?.domains?.map((domain) => String(domain)),
+        netAnyHost: loaded.permissions.has("net.anyHost"),
+      });
+      return { ok: true };
+    },
+  );
 
   handle(IPC.invoke.pluginScenicThemesDestinations, async () => {
     const destinations: PluginScenicThemesDestinationMeta[] = [];
@@ -355,6 +513,16 @@ export function registerPluginUiIpc({
       return { ok: true };
     },
   );
+
+  // A shell workbench covers the whole window, so the only way back lives in
+  // the page the host serves. The preload bridge turns that click into this
+  // channel; the renderer owns the surface state, so main only relays.
+  handle(PLUGIN_PANEL_SHELL_EXIT_CHANNEL, async () => {
+    const contents = pluginViews.hostContents();
+    if (!contents || contents.isDestroyed()) return { ok: false };
+    contents.send(IPC.event.shellExit, { requestedAt: Date.now() });
+    return { ok: true };
+  });
 
   // Plugin themes: the renderer needs the sanitized CSS itself, so this
   // channel returns the payload rather than only the catalog.

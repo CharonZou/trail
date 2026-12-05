@@ -9,6 +9,10 @@ import type { AppState } from "../app-state";
 import type { CatalogRuntime } from "../runtime/catalog-runtime";
 import type { SessionRuntime } from "../runtime/session-runtime";
 import type { StoreAccess } from "./types";
+import {
+  mergeWorkbenches,
+  resolveWorkbenchRef,
+} from "../../features/workbench/workbench-registry";
 
 export type CatalogSliceDependencies = StoreAccess & {
   catalogRuntime: CatalogRuntime;
@@ -35,6 +39,7 @@ export function createCatalogSlice({
   | "refreshPlugins"
   | "refreshPluginThemes"
   | "refreshPluginViews"
+  | "refreshPluginWorkbenches"
   | "refreshNotifications"
   | "receiveNotification"
   | "markNotificationRead"
@@ -180,6 +185,17 @@ export function createCatalogSlice({
         set({ pluginViews: await api.listPluginViews() });
       } catch {
         set({ pluginViews: [] });
+      }
+    },
+
+    refreshPluginWorkbenches: async () => {
+      try {
+        const pluginWorkbenches = await api.listPluginWorkbenches();
+        const known = mergeWorkbenches(pluginWorkbenches);
+        const workbench = resolveWorkbenchRef(get().workbench, known);
+        set({ pluginWorkbenches, workbench });
+      } catch {
+        set({ pluginWorkbenches: [] });
       }
     },
 

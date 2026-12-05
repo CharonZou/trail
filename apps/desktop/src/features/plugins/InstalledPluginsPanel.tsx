@@ -9,6 +9,7 @@ import {
   IconSearch,
   IconSettings,
   IconShield,
+  IconPin,
   IconTrash,
 } from "../../components/icons";
 import { ScopeControl } from "../../components/extensions/ScopeControl";
@@ -16,6 +17,7 @@ import { AnchoredMenu } from "../../components/settings/AnchoredMenu";
 import type { ActivationScope } from "@trail/shared";
 import { GROUP_LABEL_KEYS, TEMPLATE_IDS, showsVerifiedBadge } from "./model";
 import { PluginRowDetails, RatingChip } from "./presentation";
+import { PluginMark } from "./PluginMark";
 import type { PluginsPageModel } from "./usePluginsPage";
 import { api } from "../../lib/api";
 
@@ -36,6 +38,7 @@ export function InstalledPluginsPanel({
   currentProjectPath,
   run,
   refreshPlugins,
+  setLocalBuiltin,
   reloadPlugin,
   setSettingsPlugin,
   servicesByPlugin,
@@ -115,13 +118,18 @@ export function InstalledPluginsPanel({
                           )}
                         >
                           <div className="plugins-row-head">
-                            <span className="plugins-glyph" aria-hidden>
-                              {broken ? (
+                            {broken ? (
+                              <span className="plugins-glyph" aria-hidden>
                                 <IconCircleAlert size={15} />
-                              ) : (
-                                <IconPlug size={15} />
-                              )}
-                            </span>
+                              </span>
+                            ) : (
+                              <PluginMark
+                                className="plugins-glyph has-mark"
+                                id={plugin.id}
+                                name={plugin.name}
+                                size={26}
+                              />
+                            )}
                             <div className="plugins-row-title">
                               <span className="plugins-row-name">{plugin.name}</span>
                               {showsVerifiedBadge(plugin.marketplace) ? (
@@ -136,7 +144,7 @@ export function InstalledPluginsPanel({
                               {plugin.source === "dev" ? (
                                 <span className="plugins-tag">{t("plugins.tagLocal")}</span>
                               ) : null}
-                              {plugin.bundled ? (
+                              {plugin.bundled || plugin.localBuiltin ? (
                                 <span className="plugins-tag">{t("plugins.tagBundled")}</span>
                               ) : null}
                             </div>
@@ -284,11 +292,36 @@ export function InstalledPluginsPanel({
                                       ? t("plugins.disableAutoUpdate")
                                       : t("plugins.enableAutoUpdate")}
                                   </button>
+                                  {/* An install can be promoted to built-in:
+                                      it then behaves like a bundled plugin —
+                                      kept, updatable, disable-only. Bundled
+                                      plugins are already there. */}
+                                  {plugin.bundled || plugin.source === "dev" ? null : (
+                                    <button
+                                      type="button"
+                                      role="menuitem"
+                                      disabled={isPluginBusy(plugin.id)}
+                                      onClick={() => {
+                                        setRowMenu(null);
+                                        void setLocalBuiltin(
+                                          plugin.id,
+                                          plugin.localBuiltin !== true,
+                                        );
+                                      }}
+                                    >
+                                      <IconPin size={14} />
+                                      {plugin.localBuiltin
+                                        ? t("plugins.unmarkBuiltin")
+                                        : t("plugins.markBuiltin")}
+                                    </button>
+                                  )}
                                   {/* A bundled plugin belongs to the
                                       application: the host refuses the
                                       removal, so the action is not offered
-                                      (ADR 0104, ADR 0241). */}
-                                  {plugin.bundled ? null : (
+                                      (ADR 0104, ADR 0241). A plugin the user
+                                      marked as built-in makes the same promise
+                                      and is cleared by the item above first. */}
+                                  {plugin.bundled || plugin.localBuiltin ? null : (
                                     <>
                                       <div className="plugins-menu-sep" />
                                       <button

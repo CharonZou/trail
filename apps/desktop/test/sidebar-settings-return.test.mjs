@@ -17,14 +17,17 @@ test("Settings hides the mounted chat shell and keeps its portal layers out of v
   // and keeps it inert instead. Either way its portal layers stay out of view.
   assert.match(
     appShell,
-    /className="app-chat-shell"[\s\S]*?hidden=\{page === "settings" && !settingsCompact\}/,
+    /className="app-chat-shell"[\s\S]*?hidden=\{page === "settings" && !settingsCompact && !shellTakeOver\}/,
   );
-  assert.match(appShell, /inert=\{page === "settings" \? true : undefined\}/);
+  assert.match(
+    appShell,
+    /inert=\{page === "settings" && !shellTakeOver \? true : undefined\}/,
+  );
   const chatShell = appShell.match(/<div\s+className="app-chat-shell"[\s\S]*?>/)?.[0];
   assert.ok(chatShell, "chat shell must exist");
   assert.doesNotMatch(chatShell, /aria-hidden/);
   assert.match(appShell, /className="app-chat-shell"[\s\S]*?<ChatSurface visible=\{page === "chat"\} \/>/);
-  assert.match(appShell, /\{page === "settings" \? \([\s\S]*?<SettingsPage \/>/);
+  assert.match(appShell, /\{page === "settings" && !shellTakeOver \? \([\s\S]*?<SettingsPage \/>/);
   assert.match(appShell, /<ChatSurface visible=\{page === "chat"\} \/>/);
   assert.match(appShell, /<SearchDialog open=\{searchOpen\}/);
   assert.match(styles, /\.app-chat-shell\s*\{\s*display:\s*contents;/);

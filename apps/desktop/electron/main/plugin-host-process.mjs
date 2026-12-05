@@ -347,6 +347,12 @@ function buildApi() {
     usage: {
       listTurns: (input) => call("usage.listTurns", [input ?? {}]),
     },
+    // Read-only asset catalog (`assets.read`): directory-level summaries only;
+    // the main-process dispatch owns the permission check and the host strips
+    // bodies and local paths, so nothing about asset content crosses this bridge.
+    assets: {
+      summary: () => call("assets.summary"),
+    },
     /**
      * Resident background workers (spec 07 §3). Registration is local: the
      * manifest already declared the service, and the broker starts it only when

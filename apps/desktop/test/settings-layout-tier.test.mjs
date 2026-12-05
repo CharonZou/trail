@@ -206,10 +206,16 @@ test("the veil returns to the app and never claims the window drag region", () =
 test("the compact scrim dims the live app instead of an empty window", () => {
   // The chat tree stays painted under the veil in the compact tier only; the
   // shipped full-window takeover keeps hiding it.
-  assert.match(appShellSource, /hidden=\{page === "settings" && !settingsCompact\}/);
+  assert.match(
+    appShellSource,
+    /hidden=\{page === "settings" && !settingsCompact && !shellTakeOver\}/,
+  );
   // Visible is not reachable: the tree stays inert to pointer, keyboard and
   // assistive tech, exactly as the full tier hides it from them.
-  assert.match(appShellSource, /inert=\{page === "settings" \? true : undefined\}/);
+  assert.match(
+    appShellSource,
+    /inert=\{page === "settings" && !shellTakeOver \? true : undefined\}/,
+  );
   assert.match(appShellSource, /^\s*settingsCompact,$/m);
   // Body-level portal surfaces (the live-voice pill) belong to the app layer
   // that the veil covers, so they must not float over the panel.

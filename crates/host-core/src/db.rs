@@ -7,7 +7,7 @@ pub(crate) use serde_json::Value;
 pub(crate) use std::path::{Path, PathBuf};
 
 /// Current SQLite schema version.
-pub const SCHEMA_VERSION: i64 = 29;
+pub const SCHEMA_VERSION: i64 = 38;
 
 /// Absolute approval deadline for a newly submitted Plan or Goal proposal.
 pub const PLAN_APPROVAL_TIMEOUT_MS: i64 = 30 * 60 * 1000;
@@ -15,11 +15,14 @@ pub const PLAN_APPROVAL_TIMEOUT_MS: i64 = 30 * 60 * 1000;
 /// Durable notification rows kept globally.
 pub const NOTIFICATION_KEEP: i64 = 200;
 
+mod assets_migration;
 mod knowledge_activity_migration;
 mod knowledge_apps_migration;
+mod knowledge_workbench_migration;
 mod migrations;
 mod model;
 mod model_discovery_migration;
+mod orchestration_migration;
 mod plugin_providers_migration;
 mod project_groups;
 mod repositories;
@@ -31,6 +34,7 @@ mod tool_image_storage_migration;
 mod worktree_migration;
 pub(crate) use knowledge_activity_migration::migrate_v28_to_v29;
 pub(crate) use knowledge_apps_migration::migrate_v27_to_v28;
+pub(crate) use knowledge_workbench_migration::migrate_v37_to_v38;
 pub(crate) use migrations::{
     archive_legacy_db, create_migration_backup, migrate_and_validate_top_level_mode,
     migrate_app_settings, migrate_v10_to_v15, migrate_v11_to_v15, migrate_v12_to_v15,
@@ -40,6 +44,10 @@ pub(crate) use migrations::{
 };
 pub(crate) use model::PlanWorkRow;
 pub use model::{Database, ProjectMemoryEntryRecord, ProjectMemoryRecord, ProjectRecord};
+pub(crate) use orchestration_migration::{
+    migrate_v29_to_v30, migrate_v30_to_v31, migrate_v31_to_v32, migrate_v32_to_v33,
+    migrate_v33_to_v34, migrate_v34_to_v35,
+};
 pub use project_groups::{
     ProjectGroupAppearance, ProjectGroupContextRecord, ProjectGroupRecord, ProjectGroupRoot,
     RemoteWorkspace, REMOTE_PROJECT_PREFIX,

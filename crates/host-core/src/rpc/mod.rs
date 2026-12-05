@@ -9,6 +9,8 @@ mod window_corner_rpc;
 mod worktree_rpc;
 
 #[cfg(test)]
+mod orchestration_rpc_tests;
+#[cfg(test)]
 mod plugin_reviews_rpc_tests;
 #[cfg(test)]
 mod visualization_tests;
@@ -2856,6 +2858,18 @@ async fn handle_request(
                     thinking_level,
                     permission_mode,
                     fast_mode,
+                    role_code: params
+                        .get("roleCode")
+                        .and_then(|v| v.as_str())
+                        .map(str::to_string),
+                    kind: params
+                        .get("kind")
+                        .and_then(|v| v.as_str())
+                        .map(str::to_string),
+                    task_id: params
+                        .get("taskId")
+                        .and_then(|v| v.as_str())
+                        .map(str::to_string),
                 },
             )
             .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
@@ -3479,6 +3493,14 @@ async fn handle_request(
             let st = state.lock().await;
             plugin_sessions::set_auto_title(&st.db, plugin_id, &params)
                 .map_err(plugin_session_rpc_err)
+        }
+        "plugin.session.create" => {
+            let plugin_id = params
+                .get("pluginId")
+                .and_then(Value::as_str)
+                .ok_or_else(|| rpc_err(1002, "pluginId required", "INVALID_PARAMS"))?;
+            let st = state.lock().await;
+            plugin_sessions::create(&st.db, plugin_id, &params).map_err(plugin_session_rpc_err)
         }
         "plugin.session.rename" => {
             let plugin_id = params
@@ -4184,6 +4206,16 @@ async fn handle_request(
         m if m.starts_with("knowledge.") => crate::knowledge::handle(state.clone(), m, &params)
             .await
             .map_err(|error| rpc_err(error.code, error.message, error.kind)),
+        m if m.starts_with("orchestration.") => {
+            let st = state.lock().await;
+            crate::orchestration::handle(&st.db, &st.secrets, m, &params)
+                .map_err(|error| rpc_err(error.code, error.message, error.kind))
+        }
+        m if m.starts_with("assets.") => {
+            let st = state.lock().await;
+            crate::assets::handle(&st.db, m, &params)
+                .map_err(|error| rpc_err(error.code, error.message, error.kind))
+        }
         m if m.starts_with("apps.") => {
             let st = state.lock().await;
             crate::agent_apps::handle(&st.db, m, &params)
@@ -5344,6 +5376,22 @@ async fn handle_request(
             let plugin = st
                 .plugins
                 .set_auto_update(id, enabled)
+                .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
+            Ok(json!({ "plugin": plugin }))
+        }
+        "plugins.setLocalBuiltin" => {
+            let id = params
+                .get("id")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| rpc_err(1002, "id required", "INVALID_PARAMS"))?;
+            let enabled = params
+                .get("enabled")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let mut st = state.lock().await;
+            let plugin = st
+                .plugins
+                .set_local_builtin(id, enabled)
                 .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?;
             Ok(json!({ "plugin": plugin }))
         }

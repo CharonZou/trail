@@ -103,10 +103,10 @@ html[data-surface="plugin-launcher"] #root {
   display: grid;
   place-items: center;
   border-radius: var(--radius-sm);
-  background: var(--ds-tile-deep);
-  color: var(--ds-text-primary);
-  font-size: var(--text-sm-plus);
-  font-weight: var(--font-weight-semibold);
+}
+
+.plugin-launcher-monogram.plugin-mark {
+  background: none;
 }
 
 .plugin-launcher-option-copy {

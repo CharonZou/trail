@@ -5,6 +5,8 @@ import {
   PLUGIN_PANEL_CHROME_VERSION,
   PLUGIN_PANEL_CHROME_PAINT_THROUGH_VERSION,
   PLUGIN_PANEL_EMBEDDED_ARGUMENT,
+  PLUGIN_PANEL_GATEWAY_ARGUMENT_PREFIX,
+  PLUGIN_PANEL_SHELL_EXIT_CHANNEL,
   PLUGIN_PANEL_WIDGET_ARGUMENT,
   PLUGIN_PANEL_LOCALE_ARGUMENT_PREFIX,
   PLUGIN_PANEL_WINDOW_CONTROL_CHANNEL,
@@ -97,6 +99,44 @@ function panelLocale(): string {
     return decodeURIComponent(raw.slice(PLUGIN_PANEL_LOCALE_ARGUMENT_PREFIX.length));
   } catch {
     return navigator.language;
+  }
+}
+
+/**
+ * Gateway base URL for a shell workbench, or null for every other surface.
+ *
+ * A shell bundle asks its own gateway where to send requests through a global
+ * it reads before its first request. contextIsolation keeps this page's world
+ * separate from the preload's, so the value is published across the bridge
+ * rather than assigned here — a primitive is allowed and arrives as a plain
+ * string in the page.
+ */
+function shellGatewayBaseUrl(): string | null {
+  const raw = process.argv.find((argument) =>
+    argument.startsWith(PLUGIN_PANEL_GATEWAY_ARGUMENT_PREFIX),
+  );
+  if (!raw) return null;
+  const value = raw.slice(PLUGIN_PANEL_GATEWAY_ARGUMENT_PREFIX.length).trim();
+  return value || null;
+}
+
+const gatewayBaseUrl = shellGatewayBaseUrl();
+if (gatewayBaseUrl) {
+  try {
+    contextBridge.exposeInMainWorld("__EVOFLOW_GATEWAY_BASE__", gatewayBaseUrl);
+  } catch {
+    // A relayout of the same document re-runs this preload; the first publish
+    // already carried the value and a second one would throw.
+  }
+  // A shell bundle owns every pixel of the window, so the host offers the one
+  // way back from inside the page: the entry document draws an exit affordance
+  // that calls this. The page never sees IPC itself.
+  try {
+    contextBridge.exposeInMainWorld("__PI_SHELL_EXIT__", () =>
+      ipcRenderer.invoke(PLUGIN_PANEL_SHELL_EXIT_CHANNEL),
+    );
+  } catch {
+    // Same relayout case as the gateway base.
   }
 }
 

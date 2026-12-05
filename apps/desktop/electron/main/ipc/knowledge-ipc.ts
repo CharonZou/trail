@@ -2,11 +2,20 @@ import { dialog, type BrowserWindow } from "electron";
 import { IPC } from "@trail/shared";
 import type { HostProcess } from "../host-process";
 import type { IpcRegistrar } from "./types";
+import { askKnowledgeLibrary } from "../knowledge-ask";
+import type { VendorOAuth } from "../oauth";
 
 export type KnowledgeIpcDependencies = {
   registrar: IpcRegistrar;
   getHost: () => HostProcess | null;
   getMainWindow: () => BrowserWindow | null;
+  resolveAgentRuntimeLaunch: (
+    sessionId: string,
+    session: Record<string, unknown>,
+    settings: unknown,
+    overrides: Record<string, unknown>,
+  ) => Promise<any>;
+  vendorOAuth: VendorOAuth;
 };
 
 /**
@@ -41,6 +50,8 @@ export function registerKnowledgeIpc({
   registrar,
   getHost,
   getMainWindow,
+  resolveAgentRuntimeLaunch,
+  vendorOAuth,
 }: KnowledgeIpcDependencies): void {
   registrar.handle(IPC.invoke.knowledgeListLibraries, async () =>
     requireHost(getHost).call("knowledge.listLibraries"),
@@ -75,6 +86,35 @@ export function registerKnowledgeIpc({
     return requireHost(getHost).call("knowledge.getDocument", {
       libraryId: requireString(libraryId, "libraryId"),
       documentId: requireString(documentId, "documentId"),
+    });
+  });
+
+  registrar.handle(IPC.invoke.knowledgeGetDocumentContent, async (input: unknown) => {
+    if (!input || typeof input !== "object") throw new Error("document query required");
+    const { libraryId, documentId } = input as {
+      libraryId?: unknown;
+      documentId?: unknown;
+    };
+    return requireHost(getHost).call("knowledge.getDocumentContent", {
+      libraryId: requireString(libraryId, "libraryId"),
+      documentId: requireString(documentId, "documentId"),
+    });
+  });
+
+  registrar.handle(IPC.invoke.knowledgeSaveDocumentContent, async (input: unknown) => {
+    if (!input || typeof input !== "object") throw new Error("document body required");
+    const { libraryId, documentId, content } = input as {
+      libraryId?: unknown;
+      documentId?: unknown;
+      content?: unknown;
+    };
+    if (typeof content !== "string") throw new Error("content required");
+    // The body is forwarded byte-for-byte: trimming it here would silently
+    // rewrite the user's Markdown before the host rechunks it.
+    return requireHost(getHost).call("knowledge.saveDocumentContent", {
+      libraryId: requireString(libraryId, "libraryId"),
+      documentId: requireString(documentId, "documentId"),
+      content,
     });
   });
 
@@ -114,6 +154,47 @@ export function registerKnowledgeIpc({
     if (!input || typeof input !== "object") throw new Error("search input required");
     return requireHost(getHost).call("knowledge.search", input);
   });
+
+  registrar.handle(IPC.invoke.knowledgeAsk, async (input: unknown) => {
+    if (!input || typeof input !== "object") throw new Error("ask input required");
+    const { libraryId, question, modelKey } = input as {
+      libraryId?: unknown;
+      question?: unknown;
+      modelKey?: unknown;
+    };
+    if (typeof modelKey !== "undefined" && typeof modelKey !== "string") {
+      throw new Error("modelKey must be a string");
+    }
+    return askKnowledgeLibrary(
+      { getHost, resolveAgentRuntimeLaunch, vendorOAuth },
+      {
+        libraryId: requireString(libraryId, "libraryId"),
+        question: requireString(question, "question"),
+        ...(typeof modelKey === "string" && modelKey.trim() ? { modelKey: modelKey.trim() } : {}),
+      },
+    );
+  });
+
+  registrar.handle(IPC.invoke.knowledgeRecordAsk, async (input: unknown) => {
+    if (!input || typeof input !== "object") throw new Error("ask record required");
+    const { libraryId, question } = input as { libraryId?: unknown; question?: unknown };
+    return requireHost(getHost).call("knowledge.recordAsk", {
+      libraryId: requireString(libraryId, "libraryId"),
+      question: requireString(question, "question"),
+    });
+  });
+
+  registrar.handle(IPC.invoke.knowledgeWiki, async (libraryId: unknown) =>
+    requireHost(getHost).call("knowledge.wiki", {
+      libraryId: requireString(libraryId, "libraryId"),
+    }),
+  );
+
+  registrar.handle(IPC.invoke.knowledgeGraph, async (libraryId: unknown) =>
+    requireHost(getHost).call("knowledge.graph", {
+      libraryId: requireString(libraryId, "libraryId"),
+    }),
+  );
 
   registrar.handle(IPC.invoke.knowledgeIndexLibrary, async (libraryId: unknown) =>
     requireHost(getHost).call("knowledge.indexLibrary", {

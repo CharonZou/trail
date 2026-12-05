@@ -19,6 +19,15 @@ import type { AppState } from "../app-state";
 import type { InteractionRuntime } from "../runtime/interaction-runtime";
 import type { SessionRuntime } from "../runtime/session-runtime";
 import type { StoreAccess } from "./types";
+import {
+  findWorkbench,
+  isOrchestrationWorkbench,
+  mergeWorkbenches,
+  resolveWorkbenchRef,
+  type WorkbenchRef,
+} from "../../features/workbench/workbench-registry";
+import { isOrchestrationOnlyPage } from "../../features/workbench/workbench-navigation";
+import { saveWorkbenchRef } from "../../lib/workbench-preferences";
 
 const PLAN_APPROVAL_TIMEOUT = "PLAN_APPROVAL_TIMEOUT";
 const TOAST_DURATION_MS = 4000;
@@ -38,6 +47,7 @@ export function createInteractionSlice({
 }: InteractionSliceDependencies): Pick<
   AppState,
   | "setPage"
+  | "setWorkbench"
   | "setSettingsTab"
   | "setSettingsAnchor"
   | "canNavBack"
@@ -83,6 +93,22 @@ export function createInteractionSlice({
           navStack: nextStack,
           navIndex: nextStack.length - 1,
         };
+      });
+    },
+
+    setWorkbench: (ref: WorkbenchRef) => {
+      const known = mergeWorkbenches(get().pluginWorkbenches);
+      const next = resolveWorkbenchRef(ref, known);
+      const nextEntry = findWorkbench(next, known);
+      saveWorkbenchRef(next);
+      set((state) => {
+        let page = state.page;
+        if (isOrchestrationWorkbench(nextEntry) && !isOrchestrationOnlyPage(page)) {
+          page = "orchestration";
+        } else if (!isOrchestrationWorkbench(nextEntry) && isOrchestrationOnlyPage(page)) {
+          page = "chat";
+        }
+        return page === state.page ? { workbench: next } : { workbench: next, page };
       });
     },
 

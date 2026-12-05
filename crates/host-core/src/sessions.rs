@@ -151,6 +151,23 @@ pub struct SessionSummary {
     /// session. Filled in by the list and single-summary reads.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree: Option<crate::session_worktrees::lifecycle::WorktreeSummary>,
+    /// Owning plugin session source (`contributes.sessionSources[].id`) when this
+    /// session was imported by a plugin. Derived from `session_import_origins`
+    /// on read; ordinary native sessions omit both fields.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_source: Option<String>,
+    /// Display label for [`Self::session_source`]; stored on the import origin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_source_label: Option<String>,
+    /// Orchestration ownership link: owning role code, conversation kind
+    /// (`legacy`/`duty`/`task`/`chat`) and bound task. Derived from
+    /// `orchestration_session_links` on read; ordinary sessions omit all three.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role_code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1321,9 +1338,26 @@ const SUMMARY_SELECT: &str =
     "SELECT s.id, s.title, s.last_seq, p.path, s.model_id, s.provider_id, s.mode,
             s.thinking_level, s.permission_mode, s.updated_at, s.created_at,
             EXISTS (SELECT 1 FROM task_runs r WHERE r.session_id = s.id) AS scheduled_run,
-            s.fast_mode
-     FROM sessions s LEFT JOIN projects p ON p.id = s.project_id
+            s.fast_mode,
+            o.source_id AS session_source, o.source_label AS session_source_label,
+            l.role_code AS role_code, l.kind AS kind, l.task_id AS task_id
+     FROM sessions s
+     LEFT JOIN projects p ON p.id = s.project_id
+     LEFT JOIN session_import_origins o ON o.session_id = s.id
+     LEFT JOIN orchestration_session_links l ON l.session_id = s.id
      WHERE s.deleted_at IS NULL";
+
+/// Read a named optional column that may be absent from a query's column list.
+fn optional_summary_column<T: rusqlite::types::FromSql>(
+    row: &rusqlite::Row<'_>,
+    name: &str,
+) -> rusqlite::Result<Option<T>> {
+    match row.get::<_, Option<T>>(name) {
+        Ok(value) => Ok(value),
+        Err(rusqlite::Error::InvalidColumnName(_)) => Ok(None),
+        Err(other) => Err(other),
+    }
+}
 
 pub(crate) fn summary_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionSummary> {
     Ok(SessionSummary {
@@ -1342,6 +1376,11 @@ pub(crate) fn summary_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Sess
         // alias keeps this mapper independent of any one query's column order.
         scheduled_run: row.get("scheduled_run")?,
         fast_mode: row.get("fast_mode")?,
+        session_source: optional_summary_column(row, "session_source")?,
+        session_source_label: optional_summary_column(row, "session_source_label")?,
+        role_code: optional_summary_column(row, "role_code")?,
+        kind: optional_summary_column(row, "kind")?,
+        task_id: optional_summary_column(row, "task_id")?,
         worktree: None,
     })
 }
@@ -1399,6 +1438,11 @@ pub struct SessionCreateOptions {
     pub permission_mode: Option<String>,
     /// The `/fast` switch (ADR 0334); false keeps the default service tier.
     pub fast_mode: bool,
+    /// Orchestration ownership link. All three are optional; a link row is
+    /// written only when at least one is non-empty.
+    pub role_code: Option<String>,
+    pub kind: Option<String>,
+    pub task_id: Option<String>,
 }
 
 pub fn create_session_with_thinking(
@@ -1421,6 +1465,9 @@ pub fn create_session_with_thinking(
             thinking_level,
             permission_mode: None,
             fast_mode: false,
+            role_code: None,
+            kind: None,
+            task_id: None,
         },
     )
 }
@@ -1443,6 +1490,9 @@ pub fn create_session_with_options(
         thinking_level,
         permission_mode,
         fast_mode,
+        role_code,
+        kind,
+        task_id,
     } = options;
     let now = now_ms();
     let id = Uuid::new_v4().to_string();
@@ -1488,6 +1538,33 @@ pub fn create_session_with_options(
             fast_mode,
             now
         ])?;
+
+    let role_code = role_code
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty());
+    let task_id = task_id
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty());
+    let kind = match kind.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
+        Some(k) if matches!(k.as_str(), "legacy" | "duty" | "task" | "chat") => Some(k),
+        Some(other) => return Err(anyhow::anyhow!("invalid session kind: {other}")),
+        None => None,
+    };
+    if role_code.is_some() || kind.is_some() || task_id.is_some() {
+        db.conn()
+            .prepare_cached(
+                "INSERT INTO orchestration_session_links
+                    (session_id, role_code, kind, task_id, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?
+            .execute(params![
+                id,
+                role_code.clone().unwrap_or_default(),
+                kind.clone().unwrap_or_else(|| "chat".into()),
+                task_id.clone().unwrap_or_default(),
+                now
+            ])?;
+    }
     Ok(SessionSummary {
         id,
         title,
@@ -1505,6 +1582,11 @@ pub fn create_session_with_options(
         scheduled_run: false,
         // A new or forked session starts without a worktree (ADR 0329).
         worktree: None,
+        session_source: None,
+        session_source_label: None,
+        role_code,
+        kind,
+        task_id,
     })
 }
 
@@ -1890,6 +1972,11 @@ pub fn fork_session_through(
         scheduled_run: false,
         // A new or forked session starts without a worktree (ADR 0329).
         worktree: None,
+        session_source: None,
+        session_source_label: None,
+        role_code: None,
+        kind: None,
+        task_id: None,
     };
     let messages = records.into_iter().map(record_to_ui).collect();
     Ok(ForkSessionResult::Created(Box::new(SessionDetail {
@@ -4162,6 +4249,30 @@ mod tests {
         Database::open(&dir.join("test.sqlite")).unwrap()
     }
 
+    fn native_summary(id: &str, title: &str) -> SessionSummary {
+        SessionSummary {
+            id: id.into(),
+            title: title.into(),
+            message_count: 0,
+            project_path: None,
+            model_id: None,
+            provider_id: None,
+            mode: "agent".into(),
+            thinking_level: "off".into(),
+            permission_mode: "inherit".into(),
+            scheduled_run: false,
+            fast_mode: false,
+            worktree: None,
+            session_source: None,
+            session_source_label: None,
+            role_code: None,
+            kind: None,
+            task_id: None,
+            created_at: "2025-01-01T00:00:00Z".into(),
+            updated_at: "2025-01-01T00:00:00Z".into(),
+        }
+    }
+
     fn user_msg(id: &str, content: &str, ts: &str) -> UiMessage {
         UiMessage {
             id: id.into(),
@@ -4980,6 +5091,49 @@ mod tests {
     }
 
     #[test]
+    fn session_ownership_link_is_persisted_and_read_back() {
+        let db = test_db();
+        let created = create_session_with_options(
+            &db,
+            SessionCreateOptions {
+                role_code: Some("ops".into()),
+                kind: Some("task".into()),
+                task_id: Some("task-1".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(created.role_code.as_deref(), Some("ops"));
+        assert_eq!(created.kind.as_deref(), Some("task"));
+        assert_eq!(created.task_id.as_deref(), Some("task-1"));
+
+        let detail = get_session(&db, &created.id).unwrap().unwrap();
+        assert_eq!(detail.summary.role_code.as_deref(), Some("ops"));
+        assert_eq!(detail.summary.kind.as_deref(), Some("task"));
+        assert_eq!(detail.summary.task_id.as_deref(), Some("task-1"));
+
+        // A plain session keeps empty ownership.
+        let plain = create_session(&db, None, None, None, None, None).unwrap();
+        assert!(plain.role_code.is_none());
+        assert!(plain.kind.is_none());
+        assert!(plain.task_id.is_none());
+    }
+
+    #[test]
+    fn session_ownership_rejects_invalid_kind() {
+        let db = test_db();
+        let error = create_session_with_options(
+            &db,
+            SessionCreateOptions {
+                kind: Some("teleport".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("invalid session kind"));
+    }
+
+    #[test]
     fn import_session_is_idempotent_and_preserves_timestamps() {
         let db = test_db();
         let summary = SessionSummary {
@@ -4996,6 +5150,11 @@ mod tests {
             scheduled_run: false,
             fast_mode: false,
             worktree: None,
+            session_source: None,
+            session_source_label: None,
+            role_code: None,
+            kind: None,
+            task_id: None,
             created_at: "2025-01-01T00:00:00Z".into(),
             updated_at: "2025-01-02T00:00:00Z".into(),
         };
@@ -5034,6 +5193,53 @@ mod tests {
     }
 
     #[test]
+    fn summary_carries_plugin_session_source_from_origin() {
+        let db = test_db();
+
+        let native = native_summary("native-one", "Native");
+        assert!(import_session(&db, &native, &[]).unwrap());
+
+        let plugin = native_summary("plugin-one", "Plugin");
+        assert!(import_session(&db, &plugin, &[]).unwrap());
+
+        db.conn()
+            .execute(
+                "INSERT INTO session_import_origins (
+                    plugin_id, source_id, external_id, session_id, source_label,
+                    origin_json, created_at
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    "pi.workbench-demo",
+                    "orchestration-sessions",
+                    "ext-1",
+                    "plugin-one",
+                    "编排会话",
+                    None::<String>,
+                    now_ms()
+                ],
+            )
+            .unwrap();
+
+        let listed = list_sessions(&db).unwrap();
+        let native_row = listed.iter().find(|s| s.id == "native-one").unwrap();
+        let plugin_row = listed.iter().find(|s| s.id == "plugin-one").unwrap();
+        assert_eq!(native_row.session_source, None);
+        assert_eq!(native_row.session_source_label, None);
+        assert_eq!(
+            plugin_row.session_source.as_deref(),
+            Some("orchestration-sessions")
+        );
+        assert_eq!(plugin_row.session_source_label.as_deref(), Some("编排会话"));
+
+        let single = session_summary(&db, "plugin-one").unwrap().unwrap();
+        assert_eq!(
+            single.session_source.as_deref(),
+            Some("orchestration-sessions")
+        );
+        assert_eq!(single.session_source_label.as_deref(), Some("编排会话"));
+    }
+
+    #[test]
     fn import_materializes_unique_projects_but_keeps_pathless_sessions_temporary() {
         let db = test_db();
         let base = SessionSummary {
@@ -5050,6 +5256,11 @@ mod tests {
             scheduled_run: false,
             fast_mode: false,
             worktree: None,
+            session_source: None,
+            session_source_label: None,
+            role_code: None,
+            kind: None,
+            task_id: None,
             created_at: "2025-01-01T00:00:00Z".into(),
             updated_at: "2025-01-01T00:00:00Z".into(),
         };
@@ -6230,6 +6441,11 @@ mod tests {
             scheduled_run: false,
             fast_mode: false,
             worktree: None,
+            session_source: None,
+            session_source_label: None,
+            role_code: None,
+            kind: None,
+            task_id: None,
             created_at: "2025-01-01T00:00:00Z".into(),
             updated_at: "2025-01-01T00:00:00Z".into(),
         };

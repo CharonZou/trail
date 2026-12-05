@@ -80,6 +80,20 @@ export type SessionSummary = {
    * git worktree. Older hosts and ordinary sessions omit it.
    */
   worktree?: SessionWorktreeSummary;
+  /**
+   * Owning plugin session source (`contributes.sessionSources[].id`) when this
+   * session was imported by a plugin. Derived from the import origin on read;
+   * ordinary native sessions omit it.
+   */
+  sessionSource?: string;
+  /** Display label for {@link sessionSource}; stored on the import origin. */
+  sessionSourceLabel?: string;
+  /** Orchestration role code this session belongs to; omitted otherwise. */
+  roleCode?: string;
+  /** Orchestration conversation kind: legacy/duty/task/chat. */
+  kind?: "legacy" | "duty" | "task" | "chat";
+  /** Bound orchestration task id when kind is `task`. */
+  taskId?: string;
   updatedAt: string;
   createdAt: string;
 };

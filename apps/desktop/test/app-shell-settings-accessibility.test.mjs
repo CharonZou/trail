@@ -19,9 +19,14 @@ test("settings hides and inerts chat without aria-hiding a focused descendant", 
   assert.ok(chatShell, "chat shell must exist");
   // Settings owns the surface in both tiers: the shipped takeover hides the
   // tree, the compact tier keeps it painting under the scrim but inert, so the
-  // inert attribute — not `hidden` — is what isolates it in every tier.
-  assert.match(chatShell, /hidden=\{page === "settings" && !settingsCompact\}/);
-  assert.match(chatShell, /inert=\{page === "settings" \? true : undefined\}/);
+  // inert attribute — not `hidden` — is what isolates it in every tier. A
+  // plugin shell takeover already covers the whole window, so it keeps the
+  // tree out of the layout instead of stacking two hidden plates.
+  assert.match(
+    chatShell,
+    /hidden=\{page === "settings" && !settingsCompact && !shellTakeOver\}/,
+  );
+  assert.match(chatShell, /inert=\{page === "settings" && !shellTakeOver \? true : undefined\}/);
   assert.doesNotMatch(chatShell, /aria-hidden/);
 });
 
@@ -48,6 +53,6 @@ test("chat code loads inside the existing route boundary and stays mounted in Se
   );
   assert.match(
     appShell,
-    /className="app-chat-shell"[\s\S]*?hidden=\{page === "settings" && !settingsCompact\}[\s\S]*?<ChatSurface visible=\{page === "chat"\} \/>/,
+    /className="app-chat-shell"[\s\S]*?hidden=\{page === "settings" && !settingsCompact && !shellTakeOver\}[\s\S]*?<ChatSurface visible=\{page === "chat"\} \/>/,
   );
 });

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "pi.shell-orchestration",
+  "name": "编排模式",
+  "version": "0.2.0-demo",
+  "description": "Trail 原生编排模式：工作台、任务中心、工作流、BOT、自动化、知识库、资产中心与 Agent 应用均由 Trail 的 React、路由、状态和 host-core 提供。停用或卸载只移除模式，不删除数据。",
+  "author": "Trail",
+  "main": "main.js",
+  "contributes": {
+    "workbenches": [
+      {
+        "id": "orchestration",
+        "title": {
+          "en": "Orchestration",
+          "zh-CN": "编排模式"
+        },
+        "description": {
+          "en": "Trail-native agent orchestration: workspace, tasks, workflows, BOTs, automation, knowledge, assets and agent apps.",
+          "zh-CN": "Trail 原生智能体编排：工作台、任务、工作流、BOT、自动化、知识库、资产与 Agent 应用。"
+        },
+        "native": true,
+        "order": 30,
+        "capabilities": [
+          "orchestration",
+          "native"
+        ]
+      }
+    ]
+  },
+  "permissions": [
+    "ui.view"
+  ],
+  "activationEvents": [
+    "onStartup"
+  ],
+  "engines": {
+    "piDesktop": ">=0.9.0"
+  },
+  "license": "PolyForm-Noncommercial-1.0.0"
+}

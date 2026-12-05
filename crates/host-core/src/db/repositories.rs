@@ -148,6 +148,8 @@ impl Database {
                 tx.execute_batch(crate::session_collaboration::SCHEMA)?;
                 tx.execute_batch(crate::knowledge::SCHEMA)?;
                 tx.execute_batch(crate::agent_apps::SCHEMA)?;
+                tx.execute_batch(crate::orchestration::SCHEMA)?;
+                tx.execute_batch(crate::assets::SCHEMA)?;
                 tx.execute_batch(WORKTREE_DDL)?;
                 tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
                 tx.commit()?;
@@ -225,6 +227,12 @@ impl Database {
                 // No-op here; the v28 to v29 step runs in the post-match chain
                 // so both hops can complete in a single launch.
             }
+            29 => {
+                // No-op here; the v29 to v30 step runs in the post-match chain.
+            }
+            30..=37 => {
+                // No-op here; the v30..v38 hops run in the post-match chain.
+            }
             legacy @ 1..=6 => {
                 let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
                 drop(conn);
@@ -295,6 +303,42 @@ impl Database {
         }
         if migrated_version == 28 {
             migrate_v28_to_v29(&conn, path)?;
+            migrated_version = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+        }
+        if migrated_version == 29 {
+            migrate_v29_to_v30(&conn, path)?;
+            migrated_version = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        }
+        if migrated_version == 30 {
+            migrate_v30_to_v31(&conn, path)?;
+            migrated_version = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        }
+        if migrated_version == 31 {
+            migrate_v31_to_v32(&conn, path)?;
+            migrated_version = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        }
+        if migrated_version == 32 {
+            migrate_v32_to_v33(&conn, path)?;
+            migrated_version = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        }
+        if migrated_version == 33 {
+            migrate_v33_to_v34(&conn, path)?;
+            migrated_version = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        }
+        if migrated_version == 34 {
+            migrate_v34_to_v35(&conn, path)?;
+            migrated_version = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        }
+        if migrated_version == 35 {
+            super::orchestration_migration::migrate_v35_to_v36(&conn, path)?;
+            migrated_version = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        }
+        if migrated_version == 36 {
+            super::assets_migration::migrate_v36_to_v37(&conn, path)?;
+            migrated_version = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        }
+        if migrated_version == 37 {
+            super::knowledge_workbench_migration::migrate_v37_to_v38(&conn, path)?;
         }
         let db = Self { conn, data_dir };
         db.boot_maintenance()?;

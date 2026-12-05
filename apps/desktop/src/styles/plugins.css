@@ -1069,6 +1069,29 @@
   font-size: var(--text-lg);
 }
 
+/* Identity tile shared by marketplace cards, the detail sheet and the launcher:
+   fixed per-plugin gradient painted inline, light glyph ink on top. */
+.plugin-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: none;
+}
+
+.plugin-mark.has-art {
+  background: none;
+}
+
+.plugin-mark-art {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
 .plugins-card-ident {
   display: flex;
   flex-direction: column;
@@ -1089,6 +1112,23 @@
   font-weight: var(--font-weight-medium-plus);
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Bundled modes read as Trail's own offering, not a third-party package. */
+.plugins-card-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--ds-bg-active);
+  color: var(--ds-accent);
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-none);
+  text-transform: none;
   white-space: nowrap;
 }
 
@@ -2400,5 +2440,177 @@
     animation: none;
     transition: none;
   }
+}
+
+/* ---- Extensions page shell: top-level tabs, hero, capability panels ----
+   The shell groups plugins, skills, and connectors under one destination
+   page. The marketplace panels keep their own search, filters, and install
+   flows; only their duplicated title row is hidden behind the hero. */
+.extensions-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.extensions-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.extensions-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.extensions-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-full);
+  color: var(--ds-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.extensions-tab:hover {
+  color: var(--ds-text-primary);
+}
+
+.extensions-tab.active {
+  color: var(--ds-text-primary);
+  background: var(--plugins-tile);
+  box-shadow: var(--plugins-raised-shadow);
+}
+
+.extensions-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  /* The page sits under the native drag band: actions must not drag the window. */
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.extensions-installed-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-full);
+  background: var(--plugins-tile);
+  color: var(--ds-text-secondary);
+  font-size: var(--text-xs-plus);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Hero: discovered-surface headline with a per-tab accent and soft glyph bubbles. */
+.extensions-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 2px 4px;
+}
+
+.extensions-hero-copy {
+  min-width: 0;
+}
+
+.extensions-hero-title {
+  margin: 0;
+  font-size: var(--text-xl, 24px);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--tracking-tight);
+  color: var(--ds-text-primary);
+}
+
+.extensions-hero-accent {
+  color: var(--ext-accent, var(--ds-accent));
+}
+
+.extensions-hero-subtitle {
+  margin: 6px 0 0;
+  color: var(--ds-text-muted);
+  font-size: var(--text-sm);
+}
+
+.extensions-hero-art {
+  position: relative;
+  width: 120px;
+  height: 72px;
+  flex: 0 0 auto;
+}
+
+.extensions-hero-bubble {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--plugins-tile);
+  color: var(--ext-accent, var(--ds-accent));
+  opacity: 0.9;
+}
+
+.extensions-hero-bubble.is-1 {
+  top: 4px;
+  left: 6px;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-lg-plus);
+}
+
+.extensions-hero-bubble.is-2 {
+  top: 0;
+  right: 26px;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md-plus);
+}
+
+.extensions-hero-bubble.is-3 {
+  bottom: 2px;
+  right: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-full);
+}
+
+.extensions-page[data-ext-tab="plugins"] {
+  --ext-accent: var(--ds-error);
+}
+
+.extensions-page[data-ext-tab="skills"] {
+  --ext-accent: var(--ds-accent);
+}
+
+.extensions-page[data-ext-tab="connectors"] {
+  --ext-accent: var(--ds-success);
+}
+
+/* Embedded skill / connector panels: their own title row repeats the hero. */
+.extensions-capability-panel .sklm-head-copy,
+.extensions-capability-panel .mcpm-head-copy {
+  display: none;
+}
+
+.extensions-capability-panel .sklm-head,
+.extensions-capability-panel .mcpm-head {
+  align-items: center;
 }
 

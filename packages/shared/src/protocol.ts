@@ -7,7 +7,7 @@ export const APP_ID = "net.aiuo.pi-desktop";
 // paired remote hosts — renaming those strands existing data and breaks
 // contracts that ship outside this repository, not just this build.
 export const APP_NAME = "Trail";
-export const APP_VERSION = "1.0.5";
+export const APP_VERSION = "1.0.6";
 
 export const APP_MENU_COMMANDS = [
   "newTask",
@@ -240,6 +240,12 @@ export const IPC = {
     projectGroupMemorySave: "pi-desktop/project-group/memory/save",
     projectGroupInstructionsGet: "pi-desktop/project-group/instructions/get",
     projectGroupInstructionsSave: "pi-desktop/project-group/instructions/save",
+    assetListProfiles: "pi-desktop/asset/listProfiles",
+    assetListAffects: "pi-desktop/asset/listAffects",
+    assetListExperiences: "pi-desktop/asset/listExperiences",
+    assetListJournals: "pi-desktop/asset/listJournals",
+    assetListBenchmarks: "pi-desktop/asset/listBenchmarks",
+    orchestrationRequest: "pi-desktop/orchestration/request",
     projectClone: "pi-desktop/project/clone",
     projectCloneCheckout: "pi-desktop/project/cloneCheckout",
     projectGet: "pi-desktop/project/get",
@@ -262,10 +268,18 @@ export const IPC = {
     knowledgeDeleteLibrary: "pi-desktop/knowledge/deleteLibrary",
     knowledgeListDocuments: "pi-desktop/knowledge/listDocuments",
     knowledgeGetDocument: "pi-desktop/knowledge/getDocument",
+    // Document bodies live in their own columns (schema v38) so the reader does
+    // not have to rebuild text from overlapping chunks.
+    knowledgeGetDocumentContent: "pi-desktop/knowledge/getDocumentContent",
+    knowledgeSaveDocumentContent: "pi-desktop/knowledge/saveDocumentContent",
     knowledgeImportFiles: "pi-desktop/knowledge/importFiles",
     knowledgeImportText: "pi-desktop/knowledge/importText",
     knowledgeDeleteDocument: "pi-desktop/knowledge/deleteDocument",
     knowledgeSearch: "pi-desktop/knowledge/search",
+    knowledgeAsk: "pi-desktop/knowledge/ask",
+    knowledgeRecordAsk: "pi-desktop/knowledge/recordAsk",
+    knowledgeWiki: "pi-desktop/knowledge/wiki",
+    knowledgeGraph: "pi-desktop/knowledge/graph",
     knowledgeIndexLibrary: "pi-desktop/knowledge/indexLibrary",
     knowledgeSupportedExtensions: "pi-desktop/knowledge/supportedExtensions",
     knowledgeListActivities: "pi-desktop/knowledge/listActivities",
@@ -376,6 +390,7 @@ export const IPC = {
     pluginSetScope: "pi-desktop/plugin/setScope",
     pluginUninstall: "pi-desktop/plugin/uninstall",
     pluginSetAutoUpdate: "pi-desktop/plugin/setAutoUpdate",
+    pluginSetLocalBuiltin: "pi-desktop/plugin/setLocalBuiltin",
     pluginSettingsGet: "pi-desktop/plugin/settings/get",
     pluginSettingsSet: "pi-desktop/plugin/settings/set",
     pluginOpenPanel: "pi-desktop/plugin/openPanel",
@@ -387,6 +402,8 @@ export const IPC = {
     pluginScenicThemesSetBlur: "pi-desktop/plugin/scenicThemes/setBlur",
     pluginServices: "pi-desktop/plugin/services",
     pluginViews: "pi-desktop/plugin/views",
+    pluginWorkbenches: "pi-desktop/plugin/workbenches",
+    pluginWorkbenchOpen: "pi-desktop/plugin/workbench/open",
     pluginViewOpen: "pi-desktop/plugin/view/open",
     pluginViewClose: "pi-desktop/plugin/view/close",
     pluginViewSetBounds: "pi-desktop/plugin/view/setBounds",
@@ -496,6 +513,12 @@ export const IPC = {
   },
   event: {
     pluginChanged: "pi-desktop/event/pluginChanged",
+    /**
+     * A shell workbench page asked to hand the window back to the host
+     * (`pi-desktop/shell/event/exit`). The page cannot reach the renderer, so
+     * main relays the request and the renderer restores the default surface.
+     */
+    shellExit: "pi-desktop/shell/event/exit",
     /** Progress of an install or update, while it is still running. */
     pluginInstallProgress: "pi-desktop/plugin/event/installProgress",
     /** Host-originated app settings mutation (e.g. plugin `app.setTheme`). */

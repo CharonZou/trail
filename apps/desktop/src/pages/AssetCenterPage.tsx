@@ -10,15 +10,22 @@ import {
   IconBot,
   IconDatabase,
   IconDownload,
+  IconPencil,
+  IconPerson,
   IconRefresh,
   IconSearch,
   IconSparkles,
+  IconTarget,
+  IconUser,
+  IconWrench,
   IconX,
 } from "../components/icons";
 import { useAppStore } from "../stores/app-store";
 import { AssetOverview } from "../features/assets/AssetOverview";
 import type { AssetCenterTab } from "../features/assets/asset-center-tabs";
 import { useAssetCenterSummary } from "../features/assets/useAssetCenterSummary";
+import { useAssetRecords } from "../features/assets/useAssetRecords";
+import { AssetRecordsPanel } from "../features/assets/AssetRecordsPanel";
 
 export function AssetCenterPage() {
   const { t } = useTranslation();
@@ -34,11 +41,16 @@ export function AssetCenterPage() {
     [options, selectedProjectPath],
   );
   const { data, loading, refreshing, reload, exporting, exportBackup } = useAssetCenterSummary(project);
+  const records = useAssetRecords(project);
   const tabs: { id: AssetCenterTab; label: string; icon: ReactNode }[] = [
     { id: "overview", label: t("assets.overview"), icon: <IconDatabase size={15} /> },
+    { id: "profile", label: t("assets.profile"), icon: <IconUser size={15} /> },
+    { id: "affect", label: t("assets.affect"), icon: <IconPerson size={15} /> },
     { id: "memory", label: t("assets.memory"), icon: <IconSparkles size={15} /> },
-    { id: "skills", label: t("assets.skills"), icon: <IconBookOpen size={15} /> },
-    { id: "subagents", label: t("assets.subagents"), icon: <IconBot size={15} /> },
+    { id: "experience", label: t("assets.experience"), icon: <IconBookOpen size={15} /> },
+    { id: "journal", label: t("assets.journal"), icon: <IconPencil size={15} /> },
+    { id: "manage", label: t("assets.manage"), icon: <IconWrench size={15} /> },
+    { id: "benchmark", label: t("assets.benchmark"), icon: <IconTarget size={15} /> },
   ];
   const selectTab = (next: AssetCenterTab) => {
     setTab(next);
@@ -178,29 +190,44 @@ export function AssetCenterPage() {
           </section>
         ) : null}
 
-        {visited.has("skills") ? (
+        {visited.has("manage") ? (
           <section
-            id="asset-panel-skills"
+            id="asset-panel-manage"
             role="tabpanel"
-            aria-labelledby="asset-tab-skills"
+            aria-labelledby="asset-tab-manage"
             className="asset-capability-panel"
-            hidden={tab !== "skills"}
+            hidden={tab !== "manage"}
           >
-            <AgentSkillsPage />
+            <div className="asset-manage-section">
+              <h3 className="asset-manage-section-title">
+                <IconBookOpen size={15} aria-hidden />
+                <span>{t("assets.skills")}</span>
+              </h3>
+              <AgentSkillsPage />
+            </div>
+            <div className="asset-manage-section">
+              <h3 className="asset-manage-section-title">
+                <IconBot size={15} aria-hidden />
+                <span>{t("assets.subagents")}</span>
+              </h3>
+              <AgentSubagentsPage />
+            </div>
           </section>
         ) : null}
 
-        {visited.has("subagents") ? (
-          <section
-            id="asset-panel-subagents"
-            role="tabpanel"
-            aria-labelledby="asset-tab-subagents"
-            className="asset-capability-panel"
-            hidden={tab !== "subagents"}
-          >
-            <AgentSubagentsPage />
-          </section>
-        ) : null}
+        {(["profile", "affect", "experience", "journal", "benchmark"] as const).map((id) =>
+          visited.has(id) ? (
+            <section
+              key={id}
+              id={`asset-panel-${id}`}
+              role="tabpanel"
+              aria-labelledby={`asset-tab-${id}`}
+              hidden={tab !== id}
+            >
+              <AssetRecordsPanel tab={id} records={records.data} />
+            </section>
+          ) : null,
+        )}
       </div>
     </div>
   );

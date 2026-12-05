@@ -13,7 +13,6 @@ import { openHttpUrl } from "../../lib/open-http-url";
 import {
   formatBytes,
   formatDate,
-  monogram,
   permissionLabel,
   permissionRisk,
   RISK_LABEL_KEYS,
@@ -25,6 +24,8 @@ import {
 import { ReviewSummaryBlock } from "./presentation";
 import { PluginReviewsDrawer } from "./PluginReviewsDrawer";
 import type { PluginsPageModel } from "./usePluginsPage";
+import { PluginMark } from "./PluginMark";
+import { builtinModeArt } from "./builtin-mode-art";
 
 function PluginDetailBlockingHost({ children }: { children: ReactNode }) {
   useBlockingOverlay();
@@ -88,9 +89,12 @@ export function PluginDetailSheet({
             inert={reviewsOpen}
           >
             <header className="plugins-sheet-head">
-              <span className="plugins-card-glyph is-large" aria-hidden>
-                {monogram(detail?.name || selectedId)}
-              </span>
+              <PluginMark
+                className="plugins-card-glyph is-large"
+                id={detail?.id || selectedId || ""}
+                name={detail?.name}
+                size={40}
+              />
               <div className="plugins-sheet-ident">
                 <h2 className="plugins-sheet-title">
                   {detail?.name || selectedId}

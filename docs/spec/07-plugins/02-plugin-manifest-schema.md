@@ -200,6 +200,7 @@ providers?: PluginProviderContrib[]; // Host-owned provider rows; needs `provide
   services?: PluginServiceContrib[];
   bus?: PluginBusContrib;
   views?: PluginViewContrib[];
+  workbenches?: PluginWorkbenchContrib[]; // top-level switchable main area; needs `ui.view`
   sessionSources?: PluginSessionSourceContrib[];
   globalShortcuts?: PluginGlobalShortcutContrib[]; // needs `keyboard.globalShortcut`
 };
@@ -245,6 +246,17 @@ type PluginViewContrib = {
  icon?: string; // token from the host icon set; unknown tokens draw a letter tile
  entry: string; // relative path to the view's HTML entry
   order?: number; // ascending sort key in the plugin-views menu group, default 0
+};
+
+type PluginWorkbenchContrib = {
+  id: string; // ^[a-zA-Z][a-zA-Z0-9_-]{0,63}$, unique within the plugin
+  title: string | { en: string; "zh-CN": string };
+  icon?: string; // token from the host icon set; unknown tokens draw a letter tile
+  entry: string; // relative path to the workbench's HTML entry
+  order?: number; // ascending sort key in the sidebar switcher, default 0
+  sessionSource?: string; // must match a declared `sessionSources[].id`
+  capabilities?: string[]; // non-empty tags: orchestration / approval / im / knowledge ...
+  defaultRoute?: string; // optional default secondary route; delivered to the entry as the `piViewOpen` location query, opaque to the host
 };
 
 type PluginSessionSourceContrib = {
@@ -410,6 +422,7 @@ type PluginPermission =
  | "session.update.own"
  | "session.delete.own"
  | "usage.read"
+ | "assets.read"
  | "audio.capture.background"
  | "audio.playback.background"
  | "speech.adapter.register"

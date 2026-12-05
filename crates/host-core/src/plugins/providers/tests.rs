@@ -102,10 +102,17 @@ fn a_new_database_carries_the_owner_column_at_the_current_schema_version() {
     // session-list index, v23 the session title source, v24 the worktree
     // registry, v25 model discovery state, v26 lossless image storage, v27
     // the session Fast mode switch, v28 the knowledge base and Agent
-    // application registry, and v29 the knowledge activity log. A fresh
-    // database is stamped with the newest version, so the
-    // column set is the current one.
-    assert_eq!(SCHEMA_VERSION, 29);
+    // application registry, v29 the knowledge activity log, v30 the
+    // orchestration domain (roles, departments, tasks, approvals), v31 the
+    // workflow definitions and runs, v32 the automation rules and runs, v33 the
+    // orchestration session ownership link, v34 the IM channel definitions
+    // and delivery runs, v35 the approval deadline column, v36 the
+    // approval escalation level and path columns, v37 the asset center
+    // tables (profile, affect, experience, journal, benchmark), and v38 the
+    // knowledge document body columns.
+    // A fresh database is stamped with the newest version, so the column set
+    // is the current one.
+    assert_eq!(SCHEMA_VERSION, 38);
     let version: i64 = db
         .conn()
         .query_row("PRAGMA user_version", [], |row| row.get(0))

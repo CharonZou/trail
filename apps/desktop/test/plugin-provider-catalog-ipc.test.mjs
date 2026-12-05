@@ -30,6 +30,10 @@ function loadPluginUiIpc({ gateFactory = () => () => ({ ignored: false }) } = {}
     "../plugin-panel-host": {},
     "../plugin-provider-catalog": { pluginProviderCatalogEntries },
     "../plugin-session-push-gate": { createSessionPushGate: gateFactory },
+    "../../shared/plugin-panel-chrome": {
+      PLUGIN_PANEL_SHELL_EXIT_CHANNEL: "plugin-panel:shell-exit",
+    },
+    "../shell-gateway": { startShellGateway: () => ({ dispose() {} }) },
   };
   new Function("require", "exports", "module", outputText)(
     (id) => {

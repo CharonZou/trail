@@ -62,6 +62,19 @@ export type KnowledgeActivityTrendResult = {
 
 export type KnowledgeDocumentStatus = "ready" | "failed";
 
+/**
+ * `legacy` rows predate schema v30 and have no stored body; host-core backfills
+ * them the first time the reader asks for their content.
+ */
+export type KnowledgeDocumentContentState = "legacy" | "ready" | "failed";
+
+/** Drives reader affordances: only `markdown` and `text` are editable. */
+export type KnowledgeDocumentContentKind =
+  | "markdown"
+  | "text"
+  | "pdf-text"
+  | "office-text";
+
 export type KnowledgeDocument = {
   id: string;
   libraryId: string;
@@ -73,8 +86,22 @@ export type KnowledgeDocument = {
   errorCode: string | null;
   errorMessage: string | null;
   chunkCount: number;
+  contentState: KnowledgeDocumentContentState;
+  contentKind: KnowledgeDocumentContentKind;
+  /** Characters in the stored body, so the reader need not load it to show size. */
+  charCount: number;
   createdAt: string;
   updatedAt: string;
+};
+
+/** Result of `knowledge.getDocumentContent`. */
+export type KnowledgeDocumentContent = {
+  document: KnowledgeDocument;
+  content: string;
+  contentKind: KnowledgeDocumentContentKind;
+  contentState: KnowledgeDocumentContentState;
+  /** The stored body exceeded the reader cap and was clipped for display. */
+  truncated: boolean;
 };
 
 export type KnowledgeSearchMode = "hybrid" | "keyword" | "semantic";
@@ -156,4 +183,87 @@ export type KnowledgeSearchInput = {
   libraryId?: string;
   mode?: KnowledgeSearchMode;
   limit?: number;
+};
+
+/** One Markdown heading inside a wiki document entry. */
+export type KnowledgeWikiHeading = {
+  level: number;
+  text: string;
+};
+
+export type KnowledgeWikiDocument = {
+  documentId: string;
+  title: string;
+  headings: KnowledgeWikiHeading[];
+};
+
+/**
+ * A folder page of the derived wiki. Pages are recomputed from stored bodies
+ * on every read, so editing a document changes the wiki without a rebuild.
+ */
+export type KnowledgeWikiPage = {
+  slug: string;
+  /** Empty for the library-root page; the UI labels that one. */
+  title: string;
+  folder: string;
+  documentCount: number;
+  documents: KnowledgeWikiDocument[];
+};
+
+export type KnowledgeWikiResult = {
+  pages: KnowledgeWikiPage[];
+  documentTotal: number;
+};
+
+export type KnowledgeGraphNodeKind = "document" | "folder";
+
+export type KnowledgeGraphNode = {
+  id: string;
+  kind: KnowledgeGraphNodeKind;
+  title: string;
+  folder: string;
+  status: KnowledgeDocumentStatus | "ready";
+  chunkCount: number;
+  charCount: number;
+};
+
+/** `link` = Markdown reference between documents, `topic` = shared title term. */
+export type KnowledgeGraphEdgeKind = "folder" | "link" | "topic";
+
+export type KnowledgeGraphEdge = {
+  source: string;
+  target: string;
+  kind: KnowledgeGraphEdgeKind;
+  weight: number;
+};
+
+export type KnowledgeGraphResult = {
+  nodes: KnowledgeGraphNode[];
+  edges: KnowledgeGraphEdge[];
+  /** The library exceeded the node cap; only the first slice is drawn. */
+  truncated: boolean;
+};
+
+/** One retrieved passage the answer cites by its 1-based `index`. */
+export type KnowledgeAskSource = {
+  index: number;
+  documentId: string;
+  documentTitle: string;
+  sourcePath: string | null;
+  snippet: string;
+};
+
+export type KnowledgeAskInput = {
+  libraryId: string;
+  question: string;
+  /** `providerId/modelId`; omitted means the default chat model. */
+  modelKey?: string;
+};
+
+export type KnowledgeAskResult = {
+  answer: string;
+  modelKey: string;
+  sources: KnowledgeAskSource[];
+  /** Retrieval fell back to keyword-only, so citations may be thinner. */
+  degraded: boolean;
 };

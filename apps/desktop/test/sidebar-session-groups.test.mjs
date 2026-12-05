@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   groupSidebarSessions,
+  groupSessionsBySource,
   getGlobalPinnedSessions,
   normalizeProjectPath,
   projectPathsForNewSessions,
@@ -136,4 +137,60 @@ test("global pins honor session and project archives including normalized paths"
       .length,
     0,
   );
+});
+
+test("groups plugin-imported sessions by sessionSource with label fallback", () => {
+  const sessions = [
+    session({ id: "a", sessionSource: "orchestration-sessions", sessionSourceLabel: "编排会话" }),
+    session({ id: "b", sessionSource: "orchestration-sessions" }),
+    session({ id: "c", sessionSource: "knowledge-sessions", sessionSourceLabel: "知识库" }),
+    session({ id: "d" }),
+    session({ id: "pin", sessionSource: "orchestration-sessions" }),
+  ];
+  const pinned = new Set(["pin"]);
+  const byId = (x, y) => x.id.localeCompare(y.id);
+
+  const groups = groupSessionsBySource(sessions, pinned, byId);
+  const bySource = Object.fromEntries(groups.map((group) => [group.sourceId, group]));
+
+  assert.equal(bySource["knowledge-sessions"].label, "知识库");
+  assert.deepEqual(bySource["knowledge-sessions"].sessions.map((s) => s.id), ["c"]);
+  assert.equal(bySource["orchestration-sessions"].label, "编排会话");
+  assert.deepEqual(bySource["orchestration-sessions"].sessions.map((s) => s.id), ["a", "b"]);
+  // The unpinned session without a label falls back to its source id within the group.
+  assert.equal(bySource["orchestration-sessions"].sessions[1].sessionSourceLabel, undefined);
+  // Pinned and source-less sessions never enter a source group.
+  assert.ok(!groups.some((group) => group.sessions.some((s) => s.id === "pin" || s.id === "d")));
+});
+
+test("sub-groups orchestration sessions by task and role ownership", () => {
+  const sessions = [
+    session({ id: "task-1", sessionSource: "orchestration-sessions", kind: "task", taskId: "t-9" }),
+    session({ id: "task-2", sessionSource: "orchestration-sessions", kind: "task", taskId: "t-9" }),
+    session({ id: "bot-1", sessionSource: "orchestration-sessions", kind: "duty", roleCode: "planner" }),
+    session({ id: "chat-1", sessionSource: "orchestration-sessions", kind: "chat" }),
+  ];
+  const groups = groupSessionsBySource(sessions, new Set(), (x, y) => x.id.localeCompare(y.id));
+  const group = groups.find((item) => item.sourceId === "orchestration-sessions");
+
+  assert.ok(group.subgroups, "ownership links should produce sub groups");
+  const byKey = Object.fromEntries(group.subgroups.map((sub) => [sub.key, sub]));
+  assert.deepEqual(byKey["task:t-9"].sessions.map((s) => s.id), ["task-1", "task-2"]);
+  assert.equal(byKey["task:t-9"].kind, "task");
+  assert.equal(byKey["task:t-9"].value, "t-9");
+  assert.deepEqual(byKey["role:planner"].sessions.map((s) => s.id), ["bot-1"]);
+  assert.equal(byKey["role:planner"].kind, "role");
+  assert.equal(byKey["role:planner"].value, "planner");
+  assert.deepEqual(byKey["chat"].sessions.map((s) => s.id), ["chat-1"]);
+  assert.equal(byKey["chat"].kind, "chat");
+});
+
+test("keeps a flat source group when no session carries ownership", () => {
+  const sessions = [
+    session({ id: "a", sessionSource: "orchestration-sessions" }),
+    session({ id: "b", sessionSource: "orchestration-sessions" }),
+  ];
+  const groups = groupSessionsBySource(sessions, new Set(), (x, y) => x.id.localeCompare(y.id));
+  assert.equal(groups[0].subgroups, undefined);
+  assert.deepEqual(groups[0].sessions.map((s) => s.id), ["a", "b"]);
 });

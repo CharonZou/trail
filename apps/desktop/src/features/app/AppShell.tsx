@@ -8,8 +8,8 @@ import {
 } from "react";
 import { ConversationTopbar } from "../../components/ConversationTopbar";
 import { ExtensionPromptHost } from "../../components/ExtensionPromptDialog";
-import { PluginRendererHost } from "../../plugins/renderer-host/PluginRendererHost";
 import {
+  IconChevronLeft,
   IconNewSession,
   IconPanel,
   IconPanelOpen,
@@ -27,8 +27,19 @@ import { WindowControls } from "../../components/WindowControls";
 import { useCopyTex } from "../../hooks/use-copy-tex";
 import { api } from "../../lib/api";
 import { PortalVisibilityProvider } from "../../lib/portal-visibility";
+import { useAppStore } from "../../stores/app-store";
 import { workPanelLayout } from "../../lib/work-panel-resize";
+import { PluginRendererHost } from "../../plugins/renderer-host/PluginRendererHost";
 import { LiveVoiceStatusHost } from "../voice/live/LiveVoiceStatusHost";
+import { WorkbenchPlaceholder } from "../workbench/WorkbenchPlaceholder";
+import { WorkbenchSurface } from "../workbench/WorkbenchSurface";
+import {
+  DEFAULT_WORKBENCH,
+  findWorkbench,
+  isOrchestrationWorkbench,
+  mergeWorkbenches,
+  resolveWorkbenchRef,
+} from "../workbench/workbench-registry";
 import { CollapsedTitlebarActions, HistoryTitlebarActions, RoutePending } from "./chrome";
 import { useAppShellRuntime } from "./useAppShellRuntime";
 
@@ -62,6 +73,36 @@ const AgentAppsPage = lazy(() =>
     default: module.AgentAppsPage,
   })),
 );
+const WorkbenchHubPage = lazy(() =>
+  import("../workbench/WorkbenchHubPage").then((module) => ({
+    default: module.WorkbenchHubPage,
+  })),
+);
+const OrchestrationDashboardPage = lazy(() =>
+  import("../orchestration/OrchestrationDashboardPage").then((module) => ({
+    default: module.OrchestrationDashboardPage,
+  })),
+);
+const OrchestrationTasksPage = lazy(() =>
+  import("../orchestration/OrchestrationTasksPage").then((module) => ({
+    default: module.OrchestrationTasksPage,
+  })),
+);
+const OrchestrationWorkflowsPage = lazy(() =>
+  import("../orchestration/OrchestrationWorkflowsPage").then((module) => ({
+    default: module.OrchestrationWorkflowsPage,
+  })),
+);
+const OrchestrationBotsPage = lazy(() =>
+  import("../orchestration/OrchestrationBotsPage").then((module) => ({
+    default: module.OrchestrationBotsPage,
+  })),
+);
+const OrchestrationAutomationPage = lazy(() =>
+  import("../orchestration/OrchestrationAutomationPage").then((module) => ({
+    default: module.OrchestrationAutomationPage,
+  })),
+);
 const loadChatSurface = () => import("../../components/ChatSurface");
 const ChatSurface = lazy(() =>
   loadChatSurface().then((module) => ({
@@ -78,6 +119,8 @@ export function AppShell() {
     t,
     ready,
     page,
+    workbench,
+    pluginWorkbenches,
     activeSessionId,
     workPanelOpen,
     searchOpen,
@@ -120,6 +163,49 @@ export function AppShell() {
     requestedWorkPanelWidth,
   } = useAppShellRuntime();
   const [toastAnchor, setToastAnchor] = useState<HTMLElement | null>(null);
+  const workbenchEntries = mergeWorkbenches(pluginWorkbenches);
+  // Resolve against the current known entries here too: a stale ref from a
+  // plugin that just unloaded must fall back to the default surface even
+  // before the next store refresh lands.
+  const resolvedWorkbench = resolveWorkbenchRef(workbench, workbenchEntries);
+  const activeWorkbench = findWorkbench(resolvedWorkbench, workbenchEntries);
+  const isNormalWorkbench = resolvedWorkbench === DEFAULT_WORKBENCH;
+  const isOrchestrationMode = isOrchestrationWorkbench(activeWorkbench);
+  const setPage = useAppStore((s) => s.setPage);
+  // A shell workbench owns every pixel of the window, including the host
+  // chrome, so the page the host serves carries the only way back. Main relays
+  // that click here; the renderer owns the surface choice, so it closes the
+  // plugin view and restores the default workbench.
+  useEffect(() => {
+    return api.onShellExit(() => {
+      const state = useAppStore.getState();
+      const entry = findWorkbench(
+        state.workbench,
+        mergeWorkbenches(state.pluginWorkbenches),
+      );
+      if (entry?.pluginId && entry.workbenchId) {
+        void api
+          .pluginViewClose(entry.pluginId, entry.workbenchId)
+          .catch(() => undefined);
+      }
+      state.setWorkbench(DEFAULT_WORKBENCH);
+      state.setPage("chat");
+    });
+  }, []);
+  // A plugin-contributed workbench takes over the whole shell while the user
+  // stays on its own home surface: it owns the left navigation and the main
+  // area, so the host sidebar, icon rail and chat topbar step aside.
+  const isPluginWorkbench = !isNormalWorkbench && !!activeWorkbench?.pluginId;
+  /**
+   * A shell workbench ships a whole product surface, so it covers every page
+   * except the hub — the one place a user chooses a mode or removes the
+   * plugin. The takeover topbar stays as the only way back to the hub.
+   */
+  const shellWorkbench = activeWorkbench?.shell === true;
+  /** True while a whole-product workbench, not the host, owns every page. */
+  const shellTakeOver = isPluginWorkbench && !isOrchestrationMode && shellWorkbench && page !== "workbenches";
+  const takeOver =
+    isPluginWorkbench && !isOrchestrationMode && (page === "chat" || (shellWorkbench && page !== "workbenches"));
   useCopyTex();
 
   useEffect(() => {
@@ -167,12 +253,12 @@ export function AppShell() {
             /* The compact tier's scrim dims this tree, so it has to keep
                painting; the full-window takeover owns the whole surface and
                hides it. Either way it stays inert below. */
-            hidden={page === "settings" && !settingsCompact}
-            inert={page === "settings" ? true : undefined}
+            hidden={page === "settings" && !settingsCompact && !shellTakeOver}
+            inert={page === "settings" && !shellTakeOver ? true : undefined}
           >
-            {!sidebarCollapsed || sidebarExiting ? (
+            {!takeOver && (!sidebarCollapsed || sidebarExiting) ? (
               <Sidebar
-                className={cx(sidebarEntering && "is-entering", sidebarExiting && "is-exiting")}
+                className={cx(isOrchestrationMode && "is-orchestration-mode", sidebarEntering && "is-entering", sidebarExiting && "is-exiting")}
                 onAnimationEnd={handleSidebarAnimationEnd}
                 onToggleSidebar={toggleSidebar}
                 sidebarToggleShortcut={sidebarToggleShortcut}
@@ -182,12 +268,12 @@ export function AppShell() {
                 onWidthCommit={handleSidebarWidthCommit}
                 onResizeCollapse={handleSidebarResizeCollapse}
               />
-            ) : (
+            ) : !takeOver ? (
               /* Collapsed: the icon rail keeps the left edge occupied instead
                  of unmounting the whole column, so destinations stay reachable
                  and the collapsed shell still shows the current one. */
-              <SidebarRail className={sidebarEntering ? "is-entering" : undefined} />
-            )}
+              <SidebarRail className={cx(isOrchestrationMode && "is-orchestration-mode", sidebarEntering && "is-entering")} />
+            ) : null}
 
             {workPanelMaximized && (
               /* MainChat is absent; the panel header owns dragging while this
@@ -222,8 +308,34 @@ export function AppShell() {
             )}
 
             {!workPanelMaximized && (
-              <section ref={setToastAnchor} className="main-pane">
-                {page === "chat" ? (
+              <section
+                ref={setToastAnchor}
+                className={cx(
+                  "main-pane",
+                  takeOver && "main-pane-takeover",
+                  shellTakeOver && "main-pane-shell",
+                )}
+              >
+                {takeOver ? (
+                  <div
+                    className={cx(
+                      "takeover-topbar no-drag",
+                      shellTakeOver && "takeover-topbar-floating",
+                    )}
+                  >
+                    <button
+                      type="button"
+                      className="takeover-back"
+                      onClick={() => setPage("workbenches")}
+                      title={t("workbench.hub.title")}
+                      aria-label={t("workbench.hub.title")}
+                    >
+                      <IconChevronLeft size={15} aria-hidden />
+                      <span>{t("workbench.hub.title")}</span>
+                    </button>
+                    <div className="takeover-topbar-drag" aria-hidden />
+                  </div>
+                ) : page === "chat" && (isNormalWorkbench || isOrchestrationMode) ? (
                   <ConversationTopbar
                     sidebarCollapsed={sidebarCollapsed}
                     workPanelOpen={presentedWorkPanelOpen}
@@ -308,7 +420,38 @@ export function AppShell() {
                 )}
 
                 <Suspense fallback={<RoutePending />}>
-                  {page === "scheduled" ? (
+                  {shellTakeOver && activeWorkbench?.pluginId && activeWorkbench.workbenchId ? (
+                    <WorkbenchSurface
+                      pluginId={activeWorkbench.pluginId}
+                      workbenchId={activeWorkbench.workbenchId}
+                      title={activeWorkbench.title ?? activeWorkbench.ref}
+                      shell
+                    />
+                  ) : page === "workbenches" ? (
+                    <div className="route-surface route-page">
+                      <WorkbenchHubPage />
+                    </div>
+                  ) : page === "orchestration" && isOrchestrationMode ? (
+                    <div className="route-surface route-page">
+                      <OrchestrationDashboardPage />
+                    </div>
+                  ) : page === "tasks" && isOrchestrationMode ? (
+                    <div className="route-surface route-page">
+                      <OrchestrationTasksPage />
+                    </div>
+                  ) : page === "workflows" && isOrchestrationMode ? (
+                    <div className="route-surface route-page">
+                      <OrchestrationWorkflowsPage />
+                    </div>
+                  ) : page === "bots" && isOrchestrationMode ? (
+                    <div className="route-surface route-page">
+                      <OrchestrationBotsPage />
+                    </div>
+                  ) : page === "automation" && isOrchestrationMode ? (
+                    <div className="route-surface route-page">
+                      <OrchestrationAutomationPage />
+                    </div>
+                  ) : page === "scheduled" ? (
                     <div className="route-surface route-page">
                       <ScheduledPage />
                     </div>
@@ -328,6 +471,17 @@ export function AppShell() {
                     <div className="route-surface route-page">
                       <AgentAppsPage />
                     </div>
+                  ) : !isNormalWorkbench &&
+                  !isOrchestrationMode &&
+                  activeWorkbench?.pluginId &&
+                  activeWorkbench.workbenchId ? (
+                    <WorkbenchSurface
+                      pluginId={activeWorkbench.pluginId}
+                      workbenchId={activeWorkbench.workbenchId}
+                      title={activeWorkbench.title ?? activeWorkbench.ref}
+                    />
+                  ) : !isNormalWorkbench && !isOrchestrationMode ? (
+                    <WorkbenchPlaceholder entry={activeWorkbench} />
                   ) : (
                     <ChatSurface visible={page === "chat"} />
                   )}
@@ -335,7 +489,7 @@ export function AppShell() {
               </section>
             )}
 
-            {(presentedWorkPanelOpen || workPanelExiting) && (
+            {!takeOver && (presentedWorkPanelOpen || workPanelExiting) && (
               <Suspense
                 fallback={
                   <aside
@@ -369,23 +523,25 @@ export function AppShell() {
               </Suspense>
             )}
 
-            <TooltipButton
-              type="button"
-              className="app-work-panel-toggle no-drag"
-              tooltip={workPanelToggleTooltip}
-              ariaLabel={workPanelToggleTooltip}
-              aria-pressed={workPanelOpen || presentedWorkPanelOpen}
-              disabled={!activeSessionId && !presentedWorkPanelOpen && !workPanelExiting}
-              onClick={togglePresentedWorkPanel}
-            >
-              <span className="app-work-panel-toggle-icon" aria-hidden>
-                <IconPanel size={15} />
-                <IconPanelOpen size={15} />
-              </span>
-            </TooltipButton>
+            {!takeOver && (
+              <TooltipButton
+                type="button"
+                className="app-work-panel-toggle no-drag"
+                tooltip={workPanelToggleTooltip}
+                ariaLabel={workPanelToggleTooltip}
+                aria-pressed={workPanelOpen || presentedWorkPanelOpen}
+                disabled={!activeSessionId && !presentedWorkPanelOpen && !workPanelExiting}
+                onClick={togglePresentedWorkPanel}
+              >
+                <span className="app-work-panel-toggle-icon" aria-hidden>
+                  <IconPanel size={15} />
+                  <IconPanelOpen size={15} />
+                </span>
+              </TooltipButton>
+            )}
           </div>
         </PortalVisibilityProvider>
-        {page === "settings" ? (
+        {page === "settings" && !shellTakeOver ? (
           <Suspense fallback={<RoutePending />}>
             <SettingsPage />
           </Suspense>
@@ -412,6 +568,7 @@ export function AppShell() {
         appFrame === "floating" && page !== "settings" && "app-frame-floating",
         sidebarCollapsed && "sidebar-collapsed",
         workPanelMaximized && "work-panel-maximized",
+        takeOver && "workbench-takeover",
         showSplash && "is-booting",
       )}
       style={{ "--ds-sidebar-width": `${sidebarWidth}px` } as CSSProperties}

@@ -1,31 +1,26 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import test from "node:test";
-import ts from "typescript";
 
 register(new URL("./helpers/ts-import-hooks.mjs", import.meta.url));
 const { createInteractionSlice } = await import("../src/stores/slices/interaction-slice.ts");
 const { usePluginBrowseState } = await import("../src/features/plugins/browse-state.ts");
+const { activateWorkbenchNavigation } = await import(
+  "../src/features/workbench/workbench-navigation.ts"
+);
 
-// Execute the actual footer handler against the real history slice. Native
+// Execute the real destination gesture against the real history slice. Native
 // rendering and retained composer behavior are covered by the manual UI journey.
-const source = ts.createSourceFile("Sidebar.tsx",
-  readFileSync(new URL("../src/components/Sidebar.tsx", import.meta.url), "utf8"),
-  ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-const handlers = [];
-function visit(node) {
-  if (ts.isJsxAttribute(node) && node.name.getText(source) === "onClick" &&
-      ts.isJsxExpression(node.initializer) &&
-      node.initializer.expression?.getText(source).includes('page === "plugins"')) {
-    handlers.push(node.initializer.expression.getText(source));
-  }
-  ts.forEachChild(node, visit);
+function clickPlugins(state) {
+  return activateWorkbenchNavigation({
+    page: state.page,
+    target: "plugins",
+    home: "chat",
+    canNavBack: state.canNavBack,
+    navBack: state.navBack,
+    setPage: state.setPage,
+  });
 }
-visit(source);
-assert.equal(handlers.length, 1, "identify the Plugins footer handler uniquely");
-const clickFooter = new Function("state",
-  `const { page, canNavBack, navBack, setPage } = state; return (${handlers[0]})();`);
 
 function harness(page = "chat") {
   let intents = 0;
@@ -42,7 +37,7 @@ function harness(page = "chat") {
     interactionRuntime: {},
   });
   state = { ...state, ...actions };
-  return { get: () => state, actions, selections, click: () => clickFooter(state),
+  return { get: () => state, actions, selections, click: () => clickPlugins(state),
     set: (patch) => { state = { ...state, ...patch }; } };
 }
 

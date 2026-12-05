@@ -60,6 +60,25 @@ export const PLUGIN_PANEL_EMBEDDED_ARGUMENT = "--pi-plugin-panel-embedded=1";
 export const PLUGIN_PANEL_WIDGET_ARGUMENT = "--pi-plugin-panel-widget=1";
 
 /**
+ * Base URL of the shell-mode gateway that answers a full-window plugin
+ * workbench's own HTTP contract.
+ *
+ * A shell workbench ships a complete front-end bundle instead of a fragment.
+ * The bundle reads this value from the global the preload publishes, so the
+ * host can point it at a per-plugin local gateway without editing any of the
+ * bundle's own files.
+ */
+export const PLUGIN_PANEL_GATEWAY_ARGUMENT_PREFIX = "--pi-plugin-panel-gateway=";
+
+/**
+ * A shell workbench covers the whole product, so the user needs a way back to
+ * the host. The entry document carries a small exit affordance; the page calls
+ * this channel through the preload global `window.__PI_SHELL_EXIT__` and main
+ * relays the request to the renderer, which restores the default surface.
+ */
+export const PLUGIN_PANEL_SHELL_EXIT_CHANNEL = "pi-plugin-panel-shell-exit";
+
+/**
  * Smallest surface each placement may ask for. A panel is sized around
  * plugin-drawn content; a widget draws its own silhouette — a floating orb —
  * and may shrink far below that.

@@ -2,6 +2,24 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "1.0.6",
+    date: "2026-12-06",
+    highlights: [
+      "L'orchestration devient un mode natif de Trail : une carte fournie dans la place de marché l'active, la coque bascule sur des pages rendues par Trail, et la sortie est un contrôle en bas de sa barre latérale.",
+      "La surface habituelle ne garde que Extensions comme destination fonctionnelle ; la base de connaissances, les actifs et les applications d'agent passent dans l'orchestration, leurs données et leur code restant en place.",
+      "Le plan de travail d'orchestration s'ouvre sur un composeur de consignes avec des chiffres en direct des tâches en cours, BOT actifs, approbations en attente et exécutions enregistrées, à côté de l'équipe d'agents, des services et d'une tendance sur sept jours lue depuis host-core.",
+      "Les tâches suivent une machine à états complète, de la boîte de réception et la planification jusqu'à l'approbation puis la réussite ou l'échec, gardent leur session Trail à un clic et enregistrent chaque décision ; une tâche approuvée est confiée par un ordonnanceur de trente secondes à un véritable tour de conversation, et un tour dépassant dix minutes ou une tâche orpheline après redémarrage est marquée en échec au lieu de rester en exécution.",
+      "Les workflows enregistrent un processus éprouvé sous forme de nœuds JSON réutilisables avec déclencheurs manuel, planifié ou webhook et un historique d'exécutions, tandis que les règles d'automatisation associent un déclencheur cron ou événementiel à une action JSON et passent toujours par l'approbation.",
+      "Les BOT décrivent des rôles d'agent, pas des comptes : service, poste, modèle, autonomie de l'approbation systématique à l'autonomie totale, dernier battement et canaux connectés.",
+      "Les connaissances deviennent un plan de travail avec documents, recherche, questions, wiki et graphe sur une seule surface, accompagnés d'une arborescence, d'un plan, de la santé du document, de l'état de l'index, des documents liés et de l'activité par document.",
+      "Un document de bibliothèque s'édite sur place ; l'enregistrement réécrit ses fragments indexés, et l'onglet questions ne répond qu'à partir des passages retrouvés, cités en [1] et ouvrant le document source.",
+      "Le wiki reconstruit ses pages à partir des textes stockés, et le graphe trace des arêtes de dossier, de lien Markdown et de terme partagé pour jusqu'à 220 documents, avec la limite annoncée.",
+      "Le centre d'actifs ajoute des listes en lecture seule pour profil, affect, expérience, réflexion et évaluation sur les nouvelles tables, et regroupe compétences et sous-agents dans un seul onglet.",
+      "Chaque extension de la place de marché porte désormais une marque issue de la couleur de sa catégorie et des mots de son nom, visible sur les cartes, les détails, le lanceur et les lignes installées ; une extension fournie peut être marquée comme intégrée et devient alors désactivable seulement.",
+      "Les extensions peuvent fournir un plan de travail et déclarer des sources de session, si bien que les conversations importées se regroupent par source puis par tâche, BOT ou discussion, et les pages de panneau lisent résumés d'actifs et annuaires d'orchestration selon leurs permissions ; quitter, désactiver ou retirer un mode ne retire que ses points d'entrée, tâches, sessions, bibliothèques et actifs restant intacts.",
+    ],
+  },
+  {
     version: "1.0.5",
     date: "2026-11-24",
     highlights: [

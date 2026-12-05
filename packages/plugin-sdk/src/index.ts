@@ -175,6 +175,8 @@ export type PluginManifest = {
     bus?: PluginBusContrib;
     /** Surfaces the plugin docks inside the host's work panel. */
     views?: PluginViewContrib[];
+    /** Top-level switchable surfaces the plugin contributes to the sidebar. */
+    workbenches?: PluginWorkbenchContrib[];
     /** External session namespaces this plugin may import and own. */
     sessionSources?: PluginSessionSourceContrib[];
     /**
@@ -341,6 +343,30 @@ export type PluginSessionImportResult = {
   sessionId: string;
   imported: boolean;
   skipped: boolean;
+};
+
+export type PluginSessionCreateInput = {
+  source: string;
+  title?: string;
+  /** Owning orchestration role code. */
+  roleCode?: string | null;
+  /** Orchestration conversation kind. */
+  kind?: "legacy" | "duty" | "task" | "chat" | null;
+  /** Bound orchestration task id when kind is `task`. */
+  taskId?: string | null;
+};
+
+export type PluginSessionCreateResult = {
+  sessionId: string;
+  title: string;
+  source: string;
+  externalId: string;
+  roleCode: string | null;
+  kind: string | null;
+  taskId: string | null;
+  messageCount: number;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type PluginSessionBatchImportInput = {
@@ -830,6 +856,43 @@ export type PluginViewContrib = {
   order?: number;
 };
 
+/**
+ * A top-level switchable surface a plugin offers in the host sidebar's
+ * workbench switcher. A workbench replaces the whole main area; it is not a
+ * work-panel view.
+ */
+export type PluginWorkbenchContrib = {
+  /** Plugin-local workbench id; `<pluginId>/<id>` addresses it globally. */
+  id: string;
+  /** Switcher label. Localized objects are resolved against the host locale. */
+  title: PluginLocalizedString | string;
+  /** Optional hub card / detail summary. Localized objects are resolved too. */
+  description?: PluginLocalizedString | string;
+  /** Token from `PLUGIN_VIEW_ICONS`; anything else renders as a letter tile. */
+  icon?: string;
+  /** Relative path to the workbench's HTML entry. Omit only for a host-native workbench. */
+  entry?: string;
+  /** True when Trail owns the React surface; the plugin contributes lifecycle only. */
+  native?: boolean;
+  /** Ascending sort key in the sidebar switcher. Defaults to 0. */
+  order?: number;
+  /** Id of a `contributes.sessionSources[]` this workbench's sessions hang under. */
+  sessionSource?: string;
+  /** Declared capability tags: orchestration / approval / im / knowledge ... */
+  capabilities?: string[];
+  /** Optional default secondary route inside the workbench entry. */
+  defaultRoute?: string;
+  /**
+   * Ship a complete front-end bundle rather than a fragment.
+   *
+   * A shell workbench takes over the whole application surface while it is the
+   * active mode, and the host answers the bundle's own HTTP contract through a
+   * per-plugin local gateway. Only whole-product surfaces declare this; a
+   * docked view or an ordinary workbench leaves it out.
+   */
+  shell?: boolean;
+};
+
 export type PluginCommand = {
   id: string;
   title: string;
@@ -916,6 +979,44 @@ export type PluginModelInfo = {
   isDefault?: boolean;
   supportsReasoning: boolean;
   thinkingLevels: string[];
+};
+
+/**
+ * One owned skill as a directory-level fact (`assets.read`). The bridge sends
+ * identifiers and an optional description only — no document body, absolute
+ * path, size or timestamp crosses it. A plugin reads this to list what exists,
+ * not to reproduce the skill content.
+ */
+export type PluginSkillSummary = {
+  id: string;
+  name: string;
+  description?: string;
+  enabled: boolean;
+};
+
+/** One owned subagent definition as a directory-level fact (`assets.read`). */
+export type PluginSubagentSummary = {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+};
+
+/** One project memory entry as a directory-level fact (`assets.read`). */
+export type PluginMemorySummary = {
+  id: string;
+  title: string;
+};
+
+/**
+ * Read-only asset catalog served by the host (`assets.read`). Skills,
+ * subagents and memory entries appear as summaries: bodies and local paths
+ * never leave the host, and there is no write path on this namespace.
+ */
+export type PluginAssetSummary = {
+  skills: PluginSkillSummary[];
+  subagents: PluginSubagentSummary[];
+  memories: PluginMemorySummary[];
 };
 
 export type PluginLlmMessage = {
@@ -1436,6 +1537,7 @@ export type PluginHostApi = {
       order?: "asc" | "desc";
       contentLimit?: number;
     }) => Promise<PluginSessionMessageListResult>;
+    create: (input: PluginSessionCreateInput) => Promise<PluginSessionCreateResult>;
     import: (input: PluginSessionImportInput) => Promise<PluginSessionImportResult>;
     importBatch: (input: PluginSessionBatchImportInput) => Promise<PluginSessionBatchImportResult>;
     rename: (input: { sessionId: string; title: string }) => Promise<{ updated: boolean }>;
@@ -1465,6 +1567,14 @@ export type PluginHostApi = {
       /** 1..=500 rows per page; default 200. */
       limit?: number;
     }) => Promise<PluginUsageTurnPage>;
+  };
+  /**
+   * Read-only asset catalog (`assets.read`): owned skills, subagents and
+   * memory entries as directory-level summaries only. No body, path or write
+   * path crosses the bridge; mutations stay in the host's own asset center.
+   */
+  assets: {
+    summary: () => Promise<PluginAssetSummary>;
   };
   services: {
     /**
@@ -1594,12 +1704,28 @@ export const PLUGIN_PERMISSIONS = [
   "session.read",
   "session.import",
   "session.read.own",
+  "session.create.own",
   "session.update.own",
   "session.delete.own",
   "session.autoTitle",
   // Read-only usage facts (pi.usage.listTurns):
   // completed-turn counters and session titles, never message bodies.
   "usage.read",
+  // Read-only asset summaries (pi.assets.summary): skill/subagent/memory
+  // directory-level facts only, no document body or local path, no write path.
+  "assets.read",
+  // Read-only orchestration facts (orchestration.listRoles/Departments/Tasks/
+  // Approvals/Workflows/WorkflowRuns/Automations/AutomationRuns/Channels/
+  // ChannelRuns): workbench views read the shared role/department/task/approval/
+  // workflow/automation/channel directory and their run records. No
+  // create/update/delete/decide path is granted by this scope.
+  "orchestration.read",
+  // Orchestration writes: create/update/delete roles, departments, tasks,
+  // workflows, automations and channels; record workflow/automation/channel
+  // runs; and decide approvals. Separate from the read scope; decision
+  // mutations are audited and the host enforces the pending-only approval
+  // transition.
+  "orchestration.write",
   // Install-time escape hatch from the net.domains allowlist (issue #1201):
   // user-typed endpoints, e.g. a self-hosted server, that no manifest written
   // ahead of time can name. Enforced by net-policy's grant-aware checks.
@@ -2266,6 +2392,92 @@ export function validateContributions(
     }
     // `icon` is intentionally unchecked: an unknown token degrades to a letter
     // tile, so rejecting one would break a plugin over a cosmetic detail.
+  }
+
+  const declaredSessionSourceIds = new Set<string>();
+  for (const source of contributes.sessionSources ?? []) {
+    if (source && typeof source === "object" && typeof source.id === "string") {
+      declaredSessionSourceIds.add(source.id);
+    }
+  }
+
+  const workbenchIds = new Set<string>();
+  for (const workbench of contributes.workbenches ?? []) {
+    if (!workbench || typeof workbench !== "object") {
+      return "contributes.workbenches entries must be objects";
+    }
+    if (
+      typeof workbench.id !== "string" ||
+      !/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(workbench.id)
+    ) {
+      return "contributes.workbenches id must match [a-zA-Z][a-zA-Z0-9_-]{0,63}";
+    }
+    if (workbenchIds.has(workbench.id)) return `duplicate workbench id "${workbench.id}"`;
+    workbenchIds.add(workbench.id);
+    if (workbench.title === undefined) return `workbench "${workbench.id}" requires a title`;
+    const wbTitleError = localizedStringError(workbench.title, `workbench "${workbench.id}" title`);
+    if (wbTitleError) return wbTitleError;
+    if (typeof workbench.title === "string" && !workbench.title.trim()) {
+      return `workbench "${workbench.id}" requires a title`;
+    }
+    if (workbench.description !== undefined) {
+      const descriptionError = localizedStringError(
+        workbench.description,
+        `workbench "${workbench.id}" description`,
+      );
+      if (descriptionError) return descriptionError;
+      if (typeof workbench.description === "string") {
+        if (workbench.description.trim() && workbench.description.length > 280) {
+          return `workbench "${workbench.id}" description must be at most 280 characters`;
+        }
+      } else if (workbench.description) {
+        for (const locale of ["en", "zh-CN"] as const) {
+          if (workbench.description[locale].length > 280) {
+            return `workbench "${workbench.id}" description.${locale} must be at most 280 characters`;
+          }
+        }
+      }
+    }
+    if (workbench.native !== undefined && typeof workbench.native !== "boolean") {
+      return `workbench "${workbench.id}" native must be a boolean`;
+    }
+    if (workbench.native !== true && (typeof workbench.entry !== "string" || !workbench.entry.trim())) {
+      return `workbench "${workbench.id}" requires an entry`;
+    }
+    if (workbench.entry !== undefined) {
+      const wbEntryError = relativePathError(workbench.entry, `workbench "${workbench.id}" entry`);
+      if (wbEntryError) return wbEntryError;
+    }
+    if (workbench.order !== undefined && !Number.isFinite(workbench.order)) {
+      return `workbench "${workbench.id}" order must be a number`;
+    }
+    if (workbench.sessionSource !== undefined) {
+      if (
+        typeof workbench.sessionSource !== "string" ||
+        !/^[a-zA-Z][a-zA-Z0-9._-]{0,63}$/.test(workbench.sessionSource)
+      ) {
+        return `workbench "${workbench.id}" sessionSource must match [a-zA-Z][a-zA-Z0-9._-]{0,63}`;
+      }
+      if (!declaredSessionSourceIds.has(workbench.sessionSource)) {
+        return `workbench "${workbench.id}" sessionSource "${workbench.sessionSource}" is not a declared session source`;
+      }
+    }
+    if (workbench.capabilities !== undefined) {
+      if (
+        !Array.isArray(workbench.capabilities) ||
+        workbench.capabilities.some((capability) => typeof capability !== "string" || !capability.trim())
+      ) {
+        return `workbench "${workbench.id}" capabilities must be an array of non-empty strings`;
+      }
+    }
+    if (workbench.defaultRoute !== undefined) {
+      if (typeof workbench.defaultRoute !== "string" || !workbench.defaultRoute.trim()) {
+        return `workbench "${workbench.id}" defaultRoute must be a non-empty string`;
+      }
+    }
+    if (workbench.shell !== undefined && typeof workbench.shell !== "boolean") {
+      return `workbench "${workbench.id}" shell must be a boolean`;
+    }
   }
 
   const sessionSourceIds = new Set<string>();

@@ -3,6 +3,14 @@
 > **翻译说明：** 本页是与 [英文源规格](/spec/07-plugins/03-plugin-api) 一一对应的机器辅助翻译。代码、协议字段和标识符保持原文；如翻译与英文源事实有歧义，以英文版本为准。
 
 
+## 主题变量
+
+`pi.themes.setVariables(themeId, values)` 需要 `ui.theme`。宿主只接受调用方某个主题
+上已声明变量的取值，把它们持久化进插件私有设置，并刷新处于激活状态的主题——既不会
+替你选中新主题，也不会重载渲染器。它从不接受样式表文本、URL、选择器、图片、字体或
+任意属性名。
+
+
 ## 1. 设计原则
 
 1. 小巧稳定
@@ -247,7 +255,8 @@ type PluginNotificationPermission = "granted" | "denied" | "unknown" | "unsuppor
 横幅而不更改持久任务通知收件箱。点击已交付的插件通知会恢复并聚焦主窗口，
 但不会激活会话或创建持久任务通知。
 
-### 项目（需要 `project.create`）
+`pi.ui.revealView` 在某个会话的工作面板中显示插件自己的 `contributes.views`，
+这是替代插件直接读写宿主导航的受支持接口：
 
 ```ts
 pi.ui.revealView(input?: {
@@ -255,23 +264,6 @@ pi.ui.revealView(input?: {
   location?: string // the same opaque subject a view already receives
   sessionId?: string // the session whose panel shows it; defaults to the active one
 }): Promise<void>
-```
-
-该方法创建或复用宿主持久项目记录，但不会切换当前工作区。返回的
-`projectId` 可以显式传给 `pi.session.import()` 或
-`pi.session.importBatch()` 的单项。插件传入项目 id 时必须持有
-`project.create`；省略 `projectId` 的导入会保持未绑定，`projectPath` 只是历史来源
-元数据，本身不会创建项目。
-
-`pi.ui.revealView` 在某个会话的工作面板中显示插件自己的 `contributes.views`，
-这是替代插件直接读写宿主导航的受支持接口：
-
-```ts
-pi.project.create(input: { path: string }): Promise<{
-  projectId: number
-  path: string
-  name: string
-}>
 ```
 
 和视图本身一样需要 `ui.view`。宿主解析视图并拒绝不能唯一对应一个已声明视图的
@@ -284,6 +276,22 @@ pi.project.create(input: { path: string }): Promise<{
 
 `pi.ui.openPanel()` 打开独立窗口，`pi.browser.reveal()` 激活 Browser，
 `pi.fs.openDefault` / `pi.fs.reveal` 把文件交给操作系统；三者都不是它。
+
+### 项目（需要 `project.create`）
+
+```ts
+pi.project.create(input: { path: string }): Promise<{
+  projectId: number
+  path: string
+  name: string
+}>
+```
+
+该方法创建或复用宿主持久项目记录，但不会切换当前工作区。返回的
+`projectId` 可以显式传给 `pi.session.import()` 或
+`pi.session.importBatch()` 的单项。插件传入项目 id 时必须持有
+`project.create`；省略 `projectId` 的导入会保持未绑定，`projectPath` 只是历史来源
+元数据，本身不会创建项目。
 
 ### 工作区/fs
 ```ts
@@ -376,7 +384,8 @@ SSH 项目的 `workspace.get` 保留不透明的 `remote-project:` 身份，并�
 受保护路径不会出现，`node_modules` 之类的重目录会被跳过。目录始终返回，
 因此即使范围很窄也能得到可导航的树；单次调用最多返回 1000 个条目。
 
-###代理
+### agent
+
 ```ts
 pi.agent.registerTool(tool: {
  name: string
@@ -431,6 +440,25 @@ type PluginModelInfo = {
 
 只返回已启用且已认证的 provider 行（API key、OAuth 或 `authKind: "none"`）。不含密钥。
 `models.list` 也是面板桥通道，选择器页面可以自行填充。宿主传输不可用时返回空列表，不记警告（D080）。
+
+### 在「添加服务」中展示的服务商条目
+
+对于清单里声明、尚未配置的 API Key 服务商，宿主会把它们展示在
+设置 → 模型 → 添加服务里。这只是 `contributes.providers` 的数据投影：插件不在
+运行时注册选择项，也拿不到 API Key。`category` 用于分组，可以是普通字符串，也可以
+是 `{ en, "zh-CN" }` 形式的标签。宿主把密钥存进既有的加密服务商密钥库；已配置的
+条目继续留在服务商列表里，但从「添加服务」中隐藏。只需 `provider.register` 授权，
+没有额外权限，也没有新的插件 API 方法。
+
+卡片只显示服务商名称。可选的 `description` 文案在悬停或键盘聚焦时以一句话
+tooltip 出现；搜索也会匹配这段描述。选中某个条目后，密钥表单会显示 endpoint 与
+插件名，供保存前做最后一次确认。
+
+只有当服务商基于 API Key 且声明了 `baseUrl` 时，才允许 `models` 列表为空。用户
+保存密钥后，宿主会请求该端点的模型列表并缓存结果；缓存到的模型供插件拥有的条目
+使用，而它的 endpoint 等字段仍由清单决定。若发现结果为空，密钥保持已保存状态，
+用户可以从该服务商的模型控件里重试。每个插件的服务商数量不设上限，约束来自包本身
+既有的体积限制。
 
 ### provider OAuth（需要 `provider.oauth`）
 
@@ -689,6 +717,82 @@ pi.usage.listTurns(input?: {
   宿主 RPC 边界按同样界限再次校验。缺省与 `null` 边界等价；空会话标题返回
   `null`。
 - `usage_json` 缺失或畸形时 cache/reasoning 计数记 0——绝不返回残缺行。
+
+### assets（需要 `assets.read`）
+
+用户自有技能、子智能体与记忆条目的只读目录。宿主只提供目录级摘要：标识、显示名、
+可选描述和启用标记。文档正文、本地路径、激活范围、体积和时间戳都不跨越桥；这个
+命名空间也没有写入路径——创建、编辑或启用资产仍然只在宿主自己的资产中心里完成。
+
+```ts
+pi.assets.summary(): Promise<{
+  skills: Array<{
+    id: string; name: string; description?: string; enabled: boolean
+  }>
+  subagents: Array<{
+    id: string; name: string; description: string; enabled: boolean
+  }>
+  memories: Array<{ id: string; title: string }>
+}>
+```
+
+语义：
+
+- 技能与子智能体来自用户自有注册表；内置条目不会在这里投影。
+- 记忆条目属于当前工作区；没有打开工作区时记忆列表为空。
+- 摘要告诉你「有什么」，好让插件分组或标注；它无法还原底层技能、子智能体提示词
+  或记忆正文。
+- `assets.summary` 同时也是面板桥通道，因此工作台或面板页面可以用同一份只读目录
+  填充自己。权限门、字段裁剪与审计都在宿主调用分发处，面板通道只负责转发。
+
+资产中心另外开放五条只读的面板桥列表，同样受 `assets.read` 门控：
+
+| 通道 | 目录 |
+| --- | --- |
+| `assets.listProfiles` | 用户 / 角色档案 |
+| `assets.listAffects` | 情感时间线条目 |
+| `assets.listExperiences` | 可复用经验条目 |
+| `assets.listJournals` | 反思日志条目 |
+| `assets.listBenchmarks` | 评测指标快照 |
+
+这些通道把列表调用原样转发到 host-core 的资产 RPC。创建、更新和删除资产条目
+**不能**经桥到达；变更只留在宿主自己的资产中心。筛选参数沿用宿主 RPC 的入参
+（项目路径、主体、效价、状态、模块、状态）。
+
+### orchestration 目录（需要 `orchestration.read`）
+
+共享编排域的只读列表：角色/岗位、部门、任务、审批、工作流、自动化与频道，以及
+它们的运行记录。宿主只提供目录级记录；创建/更新/删除/决策路径由
+`orchestration.write` 单独门控（见下方权限表）。这些是面板桥通道（插件宿主进程中
+目前还没有 `pi.orchestration` 对象）：
+
+```ts
+// invoke("orchestration.listRoles", params) -> { roles: Role[] }
+type Role = {
+  code: string; name: string; positionCode: string; department: string;
+  status: "active" | "paused" | "draft"; modelName: string;
+  autonomyLevel: string; reportsTo: string;
+}
+// invoke("orchestration.listDepartments") -> { departments: Department[] }
+type Department = { id: string; name: string; sortOrder: number; headCode: string }
+// invoke("orchestration.listTasks", params) -> { tasks: Task[] }
+type Task = {
+  id: string; roleCode: string; title: string; description: string;
+  source: string; status: string; riskLevel: string; assignedTo: string;
+}
+// invoke("orchestration.listApprovals", params) -> { approvals: Approval[] }
+type Approval = {
+  id: string; taskId: string; roleCode: string; channel: string;
+  status: string; decidedBy: string; comment: string;
+}
+// invoke("orchestration.listWorkflows") / listWorkflowRuns
+// invoke("orchestration.listAutomations") / listAutomationRuns
+// invoke("orchestration.listChannels") / listChannelRuns
+```
+
+筛选均为可选：`status` / `roleCode` 收窄任务与审批，`department` 收窄角色。
+未知的枚举值由宿主拒绝。权限门、字段范围与审计都在宿主调用分发处，面板通道只负责
+转发。
 
 ### 会话协作（需要 `desktop.control`）
 
@@ -986,6 +1090,21 @@ navigator.mediaDevices.getUserMedia({ audio: true })
 设备权限。插件拿不到原生麦克风句柄或宿主密钥；浏览器的语音识别和语音合成
 仍由页面持有。面板应提供文本回退，并通过其无障碍状态播报权限或识别失败。
 
+## 场景化设置贡献
+
+`contributes.scenicThemes` 是声明式的展示贡献，不是插件页面 API。它为同一插件下的
+主题与已声明的预览素材提供本地化卡片元数据。设置页的 DOM、样式、选中状态、焦点
+行为、滑块草稿与「应用」动作都由宿主拥有。插件拿不到设置页桥、渲染器 DOM、任意
+CSS、JavaScript、导航或动作。
+
+宿主通过既有的强类型主题变量边界持久化「应用」结果，并且只针对已声明的
+`--nexus-backdrop-blur` 变量。`ui.panel` 窗口与 `contributes.views` 保留各自独立的
+原生视图实现。
+
+为场景卡片声明的主题素材可以是包内相对路径，此时宿主在已安装插件包内解析，并把
+匹配的 CSS `url()` 或卡片预览改写成 `plugin-asset:`；声明为绝对路径的素材则沿用
+外部路径通道。两条路径都不会给插件任意文件系统访问权（ADR 0288）。
+
 ### 音频（需要 `audio.capture.background` / `audio.playback.background`）
 
 **可以调用，但本条分支尚未实现设备后端。** `pi.audio` 存在于插件宿主进程
@@ -1154,6 +1273,32 @@ window.pluginBridge.on(event, handler)
 把布局钉在固定窗口尺寸上的页面需要自行缩放这些值。独立 `ui.panel` 窗口与浮动
 挂件保持自己的基础尺寸：它们是独立窗口，而不是合成进应用内的表面。
 
+使用当前 chrome 契约的独立面板页面声明
+`<meta name="pi-plugin-chrome" content="v2">`，并用已发布的变量处理常规流的顶部间距。
+宿主会保留页面自己给出的间距。没有该标记的页面仍通过旧的叠加偏移获得支持。
+
+### 6.1 浮动挂件
+
+清单可以声明 `"ui": { "shape": "widget" }`。此时面板以浮动挂件打开：同一个受沙箱和
+权限门约束的页面，装在透明、无边框的窗口里，没有 46px 拖拽带、没有控制胶囊，也没有
+矩形原生阴影。页面拥有自己整个矩形，通常绘制一个小于该矩形的轮廓——例如一个圆形
+球体——因此宿主不能在这个轮廓周围再画边框。
+
+- `--pi-plugin-titlebar-height` 为 `0px`，且无论页面声明哪种 chrome 标记，旧的叠加
+  顶部偏移都不再应用。
+- 放置方式在页面脚本运行前通过
+  `document.documentElement.dataset.piPluginPanelShape` 发布：`panel`、`widget` 或
+  `view`。
+- 拖拽使用整窗拖拽映射：空白处移动窗口，而标准控件（`button`、`input`、`a`、
+  `[tabindex]` 等）和任何标记了 `data-pi-plugin-no-drag` 的元素保持可点击。
+- 挂件没有胶囊，因此宿主在表面自己的右键菜单后面提供等效菜单：关闭、最小化和
+  总在最前。插件仍可通过 `ui.closePanel()` 关闭自己的挂件。
+- `ui.width` / `ui.height` 最低可到 120×120（面板的最小值仍是 360×280）。
+  `ui.alwaysOnTop` 让挂件固定在其他窗口之上，`ui.resizable` 对挂件默认为 `false`，
+  对面板默认为 `true`。
+- 其他一切不变：相同的 preload、相同的 `pluginBridge` 通道、相同的权限门、相同的
+  会话分区与出网策略。
+
 停靠视图还可以被指定一个要展示的对象。工作面板选项卡本来就携带的 `location`
 会投递给任何贡献视图——不再只限 `pi.browser`（它的地址栏保留自己的导航通道）：
 创建时它作为视图入口 URL 的 `piViewOpen` 查询参数传递，文档加载完成后则通过
@@ -1172,6 +1317,9 @@ window.pluginBridge.on(event, handler)
 | `plugin.getSettings`, `workspace.get`, `app.getAppearance` | 无 |
 | `app.setTheme`, `themes.upsert`, `themes.remove`, `themes.list`, `themes.setVariables` | `ui.theme` |
 | `models.list` | `models.list` |
+| `assets.summary`, `assets.listProfiles`, `assets.listAffects`, `assets.listExperiences`, `assets.listJournals`, `assets.listBenchmarks` | `assets.read` |
+| `orchestration.listRoles`, `orchestration.listDepartments`, `orchestration.listTasks`, `orchestration.listApprovals`, `orchestration.listWorkflows`, `orchestration.listWorkflowRuns`, `orchestration.listAutomations`, `orchestration.listAutomationRuns`, `orchestration.listChannels`, `orchestration.listChannelRuns` | `orchestration.read` |
+| `orchestration.createRole`, `orchestration.updateRole`, `orchestration.deleteRole`, `orchestration.createDepartment`, `orchestration.updateDepartment`, `orchestration.deleteDepartment`, `orchestration.createTask`, `orchestration.updateTask`, `orchestration.deleteTask`, `orchestration.createApproval`, `orchestration.decideApproval`, `orchestration.createWorkflow`, `orchestration.updateWorkflow`, `orchestration.deleteWorkflow`, `orchestration.createWorkflowRun`, `orchestration.createAutomation`, `orchestration.updateAutomation`, `orchestration.deleteAutomation`, `orchestration.createAutomationRun`, `orchestration.createChannel`, `orchestration.updateChannel`, `orchestration.deleteChannel`, `orchestration.createChannelRun` | `orchestration.write` |
 | `fs.readText`, `fs.stat`, `fs.readRange`, `fs.readPreview`, `fs.openDefault`, `fs.openInBrowser`, `fs.reveal`, `fs.glob`, `fs.list`, `fs.requestDirectory`, `fs.registerDropped` | `fs.read` |
 | `fs.writeText` | `fs.write` |
 | `clipboard.readText`, `clipboard.getHistory` | `clipboard.read` |

@@ -71,6 +71,15 @@ pub struct PluginSummary {
     pub marketplace: Option<PluginMarketplaceMeta>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_update: Option<bool>,
+    /// The user marked this installed plugin as built-in.
+    ///
+    /// It is a promise about removal, not about provenance: the plugin keeps
+    /// living under `plugins/installed` and can still be updated, but the host
+    /// refuses to uninstall it and the panel offers disable instead, exactly
+    /// like a bundled plugin. Persisted with the row so the decision survives
+    /// restarts; a bundled plugin is already built-in and never needs it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_builtin: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update_available: Option<PluginUpdateInfo>,
     /// Set when the catalog has withdrawn the exact version installed here.

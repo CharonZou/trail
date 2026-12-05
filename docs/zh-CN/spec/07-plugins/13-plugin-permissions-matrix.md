@@ -54,9 +54,13 @@
 | `session.autoTitle` | 高 | `pi.session.getAutoTitleContext`、`pi.session.setAutoTitle` | 安装时确认 | 仅限默认标题会话的首条用户提示（≤1,000 字符）和首条助手回复（≤500 字符）；标题通过比较并设置写入；不授予转录读取 |
 | `session.import` | 高 | `pi.session.import`、`pi.session.importBatch` | 安装时确认 | 只能导入插件声明来源；有大小和频率限制 |
 | `session.read.own` | 中等 | `pi.session.list`、`pi.session.get`、`pi.session.listMessages` | 安装时确认 | 只能读取本插件导入的会话；不能跨插件访问 |
+| `session.create.own` | 中等 | `pi.session.create` | 安装时确认 | 创建绑定到本插件声明的数据源（可选带编排岗位/类型/任务关联）的会话；不能跨插件访问 |
 | `session.update.own` | 中等 | `pi.session.rename` | 安装时确认 | 只能重命名本插件拥有的活动导入会话 |
 | `session.delete.own` | 高 | `pi.session.delete` | 安装时确认 | 只能回收或清除本插件导入的会话；有频率限制 |
 | `usage.read` | 中等 | `pi.usage.listTurns` | 安装时确认 | 已完成 turn 事实行的只读列举（每回合 token 计数与标识符，keyset 分页）；不含消息正文，无写路径 |
+| `assets.read` | 中等 | `pi.assets.summary`；`assets.listProfiles` / `listAffects` / `listExperiences` / `listJournals` / `listBenchmarks` | 安装时确认 | 已拥有的技能、子代理与记忆条目的目录级摘要（id/名称/描述/启用状态），以及资产中心画像、情感、经验、反思与对标目录的只读列表；不含文档正文、本地路径、范围或内部状态，也没有创建/更新/删除路径 |
+| `orchestration.read` | 中等 | `orchestration.listRoles` / `listDepartments` / `listTasks` / `listApprovals` / `listWorkflows` / `listWorkflowRuns` / `listAutomations` / `listAutomationRuns` / `listChannels` / `listChannelRuns` | 安装时确认 | 共享的岗位、部门、任务、审批、工作流、自动化与渠道目录及其运行记录的只读列举；没有创建/更新/删除/决策路径 |
+| `orchestration.write` | 高 | 岗位：`createRole` / `updateRole` / `deleteRole`；部门：`createDepartment` / `updateDepartment` / `deleteDepartment`；任务：`createTask` / `updateTask` / `deleteTask`；审批：`createApproval` / `decideApproval`；工作流：`createWorkflow` / `updateWorkflow` / `deleteWorkflow` / `createWorkflowRun`；自动化：`createAutomation` / `updateAutomation` / `deleteAutomation` / `createAutomationRun`；渠道：`createChannel` / `updateChannel` / `deleteChannel` / `createChannelRun` | 安装时确认 | 修改共享的岗位、部门、任务、工作流、自动化与渠道目录，记录工作流/自动化/渠道运行，并处理审批决策；审批只能在 `pending` 时决策，决策写入会被审计。与只读范围互相独立 |
 | `agent.complete` | 高 | `pi.agent.complete` | 安装时确认 | 宿主代发一次性补全；消耗用户额度；`includeSessionContext` 还需要 `session.read` |
 | `speech.adapter.register` | 高 | `pi.speech.registerAdapter` / `unregisterAdapter` | 安装时确认 | 注册语音协议。handle 留在插件进程；HTTP 计划由宿主用绑定密钥代发且必须同 origin |
 
@@ -154,9 +158,13 @@ manifest 里的字段负责回答「能做到多远」。两个字段都由主�
 | `session.read` | Read the current conversation sent to the model | 读取当前发给模型的对话 |
 | `session.import` | Import bounded session history into your declared sources | 导入受限的会话历史到已声明的数据源 |
 | `session.read.own` | Read sessions imported by this plugin | 读取此插件导入的会话 |
+| `session.create.own` | Create a session bound to this plugin's source | 创建绑定到此插件数据源的会话 |
 | `session.update.own` | Rename sessions imported by this plugin | 重命名此插件导入的会话 |
 | `session.delete.own` | Trash or purge sessions imported by this plugin | 将此插件导入的会话移入回收站或清除 |
 | `usage.read` | Read usage statistics | 读取用量统计 |
+| `assets.read` | Read owned skill, subagent and memory summaries, and asset center profile/affect/experience/journal/benchmark listings | 读取所属技能、子代理与记忆摘要，以及资产中心画像/情感/经验/反思/对标目录列表 |
+| `orchestration.read` | Read shared orchestration roles, departments, tasks, approvals, workflows, automations and channels and their runs | 读取共享的岗位、部门、任务、审批、工作流、自动化与渠道目录及其运行记录 |
+| `orchestration.write` | Create, update or delete orchestration roles, departments, tasks, workflows, automations and channels; record runs; decide approvals | 创建、修改或删除编排岗位、部门、任务、工作流、自动化与渠道；记录运行；处理审批决策 |
 | `agent.complete` | Run a one-shot completion with your models | 用你的模型发起一次补全 |
 | `composer.transform` | Transform text in the Composer | 转换输入框中的文本 |
 | `composer.suggest` | Offer a suggestion in the Composer | 在输入框中给出建议 |

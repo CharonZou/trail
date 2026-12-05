@@ -365,6 +365,9 @@
 }
 
 .knowledge-menu button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding: 7px 10px;
   border: 0;
   border-radius: var(--radius-sm);

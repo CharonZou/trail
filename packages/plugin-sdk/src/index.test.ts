@@ -278,6 +278,80 @@ describe("validateContributions", () => {
     expect(validateContributions({ bus: { subscribe: ["notes.**.x"] } })).toMatch(/not valid/);
   });
 
+  it("validates workbench sessionSource binding and capability fields", () => {
+    const baseWorkbench = {
+      id: "orchestration",
+      title: { en: "Orchestration", "zh-CN": "编排" },
+      entry: "views/index.html",
+    };
+    expect(
+      validateContributions({
+        sessionSources: [
+          { id: "orchestration-sessions", label: { en: "Orchestration", "zh-CN": "编排" } },
+        ],
+        workbenches: [
+          {
+            ...baseWorkbench,
+            sessionSource: "orchestration-sessions",
+            capabilities: ["orchestration", "approval"],
+            defaultRoute: "console",
+          },
+        ],
+      }),
+    ).toBeUndefined();
+    expect(
+      validateContributions({
+        workbenches: [{ ...baseWorkbench, sessionSource: "missing" }],
+      }),
+    ).toMatch(/not a declared session source/);
+    expect(
+      validateContributions({
+        workbenches: [{ ...baseWorkbench, capabilities: ["", 5] as unknown as string[] }],
+      }),
+    ).toMatch(/capabilities must be an array of non-empty strings/);
+    expect(
+      validateContributions({
+        workbenches: [{ ...baseWorkbench, defaultRoute: "  " }],
+      }),
+    ).toMatch(/defaultRoute must be a non-empty string/);
+    expect(
+      validateContributions({
+        workbenches: [
+          {
+            ...baseWorkbench,
+            description: { en: "Summary", "zh-CN": "简介" },
+          },
+        ],
+      }),
+    ).toBeUndefined();
+    expect(
+      validateContributions({
+        workbenches: [
+          { ...baseWorkbench, description: "x".repeat(281) },
+        ],
+      }),
+    ).toMatch(/description must be at most 280 characters/);
+  });
+
+  it("accepts a native workbench without HTML and keeps hosted entries mandatory", () => {
+    const workbench = {
+      id: "orchestration",
+      title: { en: "Orchestration", "zh-CN": "编排" },
+    };
+    expect(
+      validateContributions({ workbenches: [{ ...workbench, native: true }] }),
+    ).toBeUndefined();
+    expect(
+      validateContributions({ workbenches: [workbench] }),
+    ).toMatch(/requires an entry/);
+    expect(
+      validateContributions({ workbenches: [{ ...workbench, native: "yes" as unknown as boolean, entry: "views/index.html" }] }),
+    ).toMatch(/native must be a boolean/);
+    expect(
+      validateContributions({ workbenches: [{ ...workbench, native: true, entry: "../escape.html" }] }),
+    ).toMatch(/entry/);
+  });
+
   it("rejects malformed skill and service entries", () => {
     expect(validateContributions({ skills: [{ path: "" } as never] })).toMatch(/need a path/);
     expect(validateContributions({ services: [{ id: "1bad" }] })).toMatch(/id must match/);
@@ -669,6 +743,9 @@ describe("PLUGIN_PERMISSIONS", () => {
       "session.read",
       "session.autoTitle",
       "usage.read",
+      "assets.read",
+      "orchestration.read",
+      "orchestration.write",
       "fs.read",
       "fs.write",
       "fs.delete",

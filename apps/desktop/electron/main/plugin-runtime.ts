@@ -61,6 +61,7 @@ import {
   type PluginFsReadOptions,
   type PluginLlmContext,
   type PluginManifest,
+  type PluginAssetSummary,
   type PluginModelInfo,
   type PluginNativeNotificationInput,
   type PluginNativeNotificationResult,
@@ -506,6 +507,7 @@ export type PluginHostServices = {
     setAutoTitle: (pluginId: string, input: Record<string, unknown>) => Promise<unknown>;
     import: (pluginId: string, input: Record<string, unknown>) => Promise<unknown>;
     importBatch: (pluginId: string, input: Record<string, unknown>) => Promise<unknown>;
+    create: (pluginId: string, input: Record<string, unknown>) => Promise<unknown>;
     rename: (pluginId: string, input: Record<string, unknown>) => Promise<unknown>;
     delete: (pluginId: string, input: Record<string, unknown>) => Promise<unknown>;
   };
@@ -544,6 +546,34 @@ export type PluginHostServices = {
   /** Read-only completed-turn facts served by host-core's usage domain. */
   usage?: {
     listTurns: (pluginId: string, input: Record<string, unknown>) => Promise<unknown>;
+  };
+  /** Read-only owned asset summaries served by the host (skills/subagents/memory). */
+  assets?: {
+    summary: (pluginId: string) => Promise<PluginAssetSummary>;
+    /** Read-only asset center listings; gated by `assets.read` at the runtime. */
+    list: (
+      pluginId: string,
+      method: string,
+      params: Record<string, unknown>,
+    ) => Promise<unknown>;
+  };
+  /**
+   * Orchestration directory served by host-core's orchestration domain. The
+   * runtime gates read methods against `orchestration.read` and write/decision
+   * methods against `orchestration.write` before forwarding through the
+   * services layer.
+   */
+  orchestration?: {
+    list: (
+      pluginId: string,
+      method: string,
+      params: Record<string, unknown>,
+    ) => Promise<unknown>;
+    write: (
+      pluginId: string,
+      method: string,
+      params: Record<string, unknown>,
+    ) => Promise<unknown>;
   };
 };
 
@@ -641,15 +671,79 @@ const HOST_API_ALLOWLIST = new Set([
   "session.listMessages",
   "session.import",
   "session.importBatch",
+  "session.create",
   "session.rename",
   "session.delete",
   "usage.listTurns",
+  "assets.summary",
   "agent.complete",
   "providers.oauth.prompt",
   "providers.oauth.notify",
   "keyboard.registerGlobalShortcut",
   "keyboard.unregisterGlobalShortcut",
   "keyboard.listGlobalShortcuts",
+]);
+
+/**
+ * Read-only orchestration directory methods reachable through the plugin
+ * bridge, gated by `orchestration.read`.
+ */
+const ORCHESTRATION_READ_METHODS = new Set([
+  "orchestration.listRoles",
+  "orchestration.listDepartments",
+  "orchestration.listTasks",
+  "orchestration.listApprovals",
+  "orchestration.listWorkflows",
+  "orchestration.listWorkflowRuns",
+  "orchestration.listAutomations",
+  "orchestration.listAutomationRuns",
+  "orchestration.listChannels",
+  "orchestration.listChannelRuns",
+]);
+
+/**
+ * Orchestration write/decision methods reachable through the plugin bridge,
+ * gated by `orchestration.write`. The host enforces the pending-only approval
+ * transition and persists audit entries for every decision mutation.
+ */
+const ORCHESTRATION_WRITE_METHODS = new Set([
+  "orchestration.createRole",
+  "orchestration.updateRole",
+  "orchestration.deleteRole",
+  "orchestration.createDepartment",
+  "orchestration.updateDepartment",
+  "orchestration.deleteDepartment",
+  "orchestration.createTask",
+  "orchestration.updateTask",
+  "orchestration.deleteTask",
+  "orchestration.createApproval",
+  "orchestration.decideApproval",
+  "orchestration.escalateApproval",
+  "orchestration.createWorkflow",
+  "orchestration.updateWorkflow",
+  "orchestration.deleteWorkflow",
+  "orchestration.createWorkflowRun",
+  "orchestration.createAutomation",
+  "orchestration.updateAutomation",
+  "orchestration.deleteAutomation",
+  "orchestration.createAutomationRun",
+  "orchestration.createChannel",
+  "orchestration.updateChannel",
+  "orchestration.deleteChannel",
+  "orchestration.createChannelRun",
+]);
+
+/**
+ * Read-only asset center directory methods reachable through the plugin
+ * bridge, gated by `assets.read`. Profile, affect, experience, journal and
+ * benchmark listings only; no create/update/delete path crosses the bridge.
+ */
+const ASSET_READ_METHODS = new Set([
+  "assets.listProfiles",
+  "assets.listAffects",
+  "assets.listExperiences",
+  "assets.listJournals",
+  "assets.listBenchmarks",
 ]);
 
 /** Load must finish (module eval + onLoad) inside this budget. */
@@ -2454,6 +2548,12 @@ export class PluginRuntime {
         PLUGIN_PANEL_TIMEOUT_MS,
       );
     }
+    if (channel.startsWith("orchestration.")) {
+      return this.dispatchOrchestration(loaded, channel, payload ?? {});
+    }
+    if (channel.startsWith("assets.") && channel !== "assets.summary") {
+      return this.dispatchAssets(loaded, channel, payload ?? {});
+    }
     const api = this.hostApi(loaded);
     switch (channel) {
       case "ui.showToast":
@@ -2578,6 +2678,11 @@ export class PluginRuntime {
       case "models.list":
         this.assertPermission(loaded, "models.list");
         return this.dispatchHostCall(loaded, "models.list", []);
+      case "assets.summary":
+        // A docked/workbench view reads the same read-only asset catalog as the
+        // plugin process; the permission gate, field stripping and audit live
+        // in the host-call dispatch, so this channel only forwards.
+        return this.dispatchHostCall(loaded, "assets.summary", []);
       case "browser.navigate":
         return this.invokeBrowser(loaded, "navigate", payload);
       case "browser.action":
@@ -2723,6 +2828,74 @@ export class PluginRuntime {
   }
 
   /**
+   * Orchestration directory: routes the method to its read or write allowlist,
+   * gates the matching permission, then forwards to the host-core RPC through
+   * the services layer. Methods outside both allowlists are rejected here.
+   */
+  private async dispatchOrchestration(
+    loaded: LoadedPlugin,
+    method: string,
+    params: Record<string, unknown>,
+  ): Promise<unknown> {
+    const pluginId = loaded.manifest.id;
+    const scope = ORCHESTRATION_READ_METHODS.has(method)
+      ? { permission: "orchestration.read", service: this.services.orchestration?.list }
+      : ORCHESTRATION_WRITE_METHODS.has(method)
+        ? { permission: "orchestration.write", service: this.services.orchestration?.write }
+        : null;
+
+    if (!scope) {
+      this.services.audit?.({
+        pluginId,
+        api: method,
+        ok: false,
+        errorCode: "UNSUPPORTED",
+        ts: Date.now(),
+      });
+      throw apiError("UNSUPPORTED", `host api not available: ${method}`);
+    }
+    this.assertPermission(loaded, scope.permission);
+    if (!scope.service) {
+      throw apiError("UNSUPPORTED", `host api not available: ${method}`);
+    }
+    const result = await scope.service(pluginId, method, params);
+    this.services.audit?.({ pluginId, api: method, ok: true, ts: Date.now() });
+    return result;
+  }
+
+  /**
+   * Asset center directory: routes the method to the read-only allowlist,
+   * gates `assets.read`, then forwards to host-core's asset RPC through the
+   * services layer. Mutating asset methods are not reachable here; methods
+   * outside the allowlist are rejected.
+   */
+  private async dispatchAssets(
+    loaded: LoadedPlugin,
+    method: string,
+    params: Record<string, unknown>,
+  ): Promise<unknown> {
+    const pluginId = loaded.manifest.id;
+    if (!ASSET_READ_METHODS.has(method)) {
+      this.services.audit?.({
+        pluginId,
+        api: method,
+        ok: false,
+        errorCode: "UNSUPPORTED",
+        ts: Date.now(),
+      });
+      throw apiError("UNSUPPORTED", `host api not available: ${method}`);
+    }
+    this.assertPermission(loaded, "assets.read");
+    const service = this.services.assets?.list;
+    if (!service) {
+      throw apiError("UNSUPPORTED", `host api not available: ${method}`);
+    }
+    const result = await service(pluginId, method, params);
+    this.services.audit?.({ pluginId, api: method, ok: true, ts: Date.now() });
+    return result;
+  }
+
+  /**
    * The broker: every plugin API call crosses here, so the permission gateway
    * and the allowlist run in the host, never in plugin-controlled code.
    */
@@ -2732,6 +2905,14 @@ export class PluginRuntime {
     args: unknown[],
   ): Promise<unknown> {
     const pluginId = loaded.manifest.id;
+    if (api.startsWith("orchestration.")) {
+      const params = (args[0] ?? {}) as Record<string, unknown>;
+      return this.dispatchOrchestration(loaded, api, params);
+    }
+    if (api.startsWith("assets.") && api !== "assets.summary") {
+      const params = (args[0] ?? {}) as Record<string, unknown>;
+      return this.dispatchAssets(loaded, api, params);
+    }
     switch (api) {
       case "commands.register": {
         const descriptor = (args[0] ?? {}) as {
@@ -3138,6 +3319,28 @@ export class PluginRuntime {
         });
         return result;
       }
+      case "session.create": {
+        this.assertPermission(loaded, "session.create.own");
+        const input = normalizePluginSessionInput(args[0] ?? {}, "other");
+        const declaredSources = loaded.manifest.contributes?.sessionSources ?? [];
+        const rawSource = typeof input.source === "string" ? input.source.trim() : "";
+        const sourceEntry = rawSource
+          ? declaredSources.find((candidate) => candidate.id === rawSource)
+          : declaredSources[0];
+        if (!sourceEntry) {
+          throw apiError("PERMISSION_DENIED", "session source is not declared by the manifest");
+        }
+        input.source = sourceEntry.id;
+        input.sourceLabel = resolvePluginLocalizedString(
+          sourceEntry.label,
+          this.services.getLocale?.(),
+          sourceEntry.id,
+        );
+        if (!this.services.session?.create) {
+          throw apiError("UNSUPPORTED", "host api not available: session.create");
+        }
+        return this.services.session.create(loaded.manifest.id, input);
+      }
       case "session.import": {
         this.assertPermission(loaded, "session.import");
         const input = normalizePluginSessionInput(args[0] ?? {}, "import");
@@ -3265,6 +3468,25 @@ export class PluginRuntime {
           throw apiError("UNSUPPORTED", "host api not available: usage.listTurns");
         }
         return this.services.usage.listTurns(loaded.manifest.id, input);
+      }
+      case "assets.summary": {
+        // Read-only asset catalog (`assets.read`): directory-level skill,
+        // subagent and memory summaries only. The host strips bodies and local
+        // paths; this namespace has no write path.
+        this.assertPermission(loaded, "assets.read");
+        if (!this.services.assets?.summary) {
+          throw apiError("UNSUPPORTED", "host api not available: assets.summary");
+        }
+        const summary = await this.services.assets.summary(loaded.manifest.id);
+        this.services.audit?.({
+          pluginId,
+          api,
+          ok: true,
+          count:
+            summary.skills.length + summary.subagents.length + summary.memories.length,
+          ts: Date.now(),
+        });
+        return summary;
       }
       case "agent.complete": {
         return this.runAgentComplete(loaded, (args[0] ?? {}) as PluginCompleteInput);

@@ -5,17 +5,27 @@ import type {
   AgentApplication,
   AgentApplicationCreateInput,
   AgentApplicationUpdateInput,
+  AssetAffect,
+  AssetBenchmark,
+  AssetExperience,
+  AssetJournal,
+  AssetProfile,
+  KnowledgeAskInput,
+  KnowledgeAskResult,
   KnowledgeCreateLibraryInput,
   KnowledgeActivityListResult,
   KnowledgeActivityTrendResult,
   KnowledgeDocument,
+  KnowledgeDocumentContent,
   KnowledgeDocumentPreview,
+  KnowledgeGraphResult,
   KnowledgeImportFilesResult,
   KnowledgeIndexResult,
   KnowledgeLibrary,
   KnowledgeSearchInput,
   KnowledgeSearchResult,
   KnowledgeUpdateLibraryInput,
+  KnowledgeWikiResult,
 } from "@trail/shared";
 import type {
   ConfigSyncTestInput,
@@ -52,6 +62,21 @@ import type {
   JevKeyCheckResult,
   CommandShellCatalog,
   AppVersionInfo,
+  OrchestrationApproval,
+  OrchestrationAutomation,
+  OrchestrationAutomationInput,
+  OrchestrationAutomationRun,
+  OrchestrationChannel,
+  OrchestrationChannelRun,
+  OrchestrationDepartment,
+  OrchestrationMethod,
+  OrchestrationRole,
+  OrchestrationRoleInput,
+  OrchestrationTask,
+  OrchestrationTaskInput,
+  OrchestrationWorkflow,
+  OrchestrationWorkflowInput,
+  OrchestrationWorkflowRun,
   BrowserAction,
   BrowserState,
   CommandItem,
@@ -84,6 +109,7 @@ import type {
   PluginServiceStatus,
   PluginProviderCatalogMeta,
   PluginViewMeta,
+  PluginWorkbenchMeta,
   PluginScenicThemesDestinationMeta,
   PluginTheme,
   MarketPluginSummary,
@@ -386,6 +412,13 @@ async function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
     throw error;
   }
   return result.data;
+}
+
+function orchestrationInvoke<T>(
+  method: OrchestrationMethod,
+  params: Record<string, unknown> = {},
+): Promise<T> {
+  return invoke<T>(IPC.invoke.orchestrationRequest, { method, params });
 }
 
 /** One chat-started background command reported by host-core. */
@@ -791,6 +824,109 @@ export const api = {
      * main-side high-water mark restarts with it (#1753). */
     bootId?: string;
   }) => invoke<{ ok: boolean }>(IPC.invoke.pluginSessionActive, input),
+  // ---- Native orchestration ----------------------------------------------
+  orchestrationListRoles: () =>
+    orchestrationInvoke<{ roles: OrchestrationRole[] }>("orchestration.listRoles"),
+  orchestrationListDepartments: () =>
+    orchestrationInvoke<{ departments: OrchestrationDepartment[] }>(
+      "orchestration.listDepartments",
+    ),
+  orchestrationListTasks: () =>
+    orchestrationInvoke<{ tasks: OrchestrationTask[] }>("orchestration.listTasks"),
+  orchestrationCreateTask: (input: OrchestrationTaskInput) =>
+    orchestrationInvoke<{ task: OrchestrationTask }>("orchestration.createTask", input),
+  orchestrationUpdateTask: (id: string, input: Partial<OrchestrationTaskInput>) =>
+    orchestrationInvoke<{ task: OrchestrationTask }>("orchestration.updateTask", {
+      id,
+      ...input,
+    }),
+  orchestrationDeleteTask: (id: string) =>
+    orchestrationInvoke<{ ok: boolean; deleted: number }>("orchestration.deleteTask", { id }),
+  orchestrationTaskSession: (taskId: string) =>
+    orchestrationInvoke<{ sessionId: string | null }>("orchestration.getTaskSession", { taskId }),
+  orchestrationListApprovals: () =>
+    orchestrationInvoke<{ approvals: OrchestrationApproval[] }>("orchestration.listApprovals"),
+  orchestrationDecideApproval: (id: string, decision: "approved" | "rejected", comment = "") =>
+    orchestrationInvoke<{ approval: OrchestrationApproval }>("orchestration.decideApproval", {
+      id,
+      decision,
+      comment,
+    }),
+  orchestrationCreateRole: (input: OrchestrationRoleInput) =>
+    orchestrationInvoke<{ role: OrchestrationRole }>("orchestration.createRole", input),
+  orchestrationUpdateRole: (code: string, input: Partial<OrchestrationRoleInput>) =>
+    orchestrationInvoke<{ role: OrchestrationRole }>("orchestration.updateRole", {
+      code,
+      ...input,
+    }),
+  orchestrationDeleteRole: (code: string) =>
+    orchestrationInvoke<{ ok: boolean; deleted: number }>("orchestration.deleteRole", { code }),
+  orchestrationListWorkflows: () =>
+    orchestrationInvoke<{ workflows: OrchestrationWorkflow[] }>("orchestration.listWorkflows"),
+  orchestrationCreateWorkflow: (input: OrchestrationWorkflowInput) =>
+    orchestrationInvoke<{ workflow: OrchestrationWorkflow }>(
+      "orchestration.createWorkflow",
+      input,
+    ),
+  orchestrationUpdateWorkflow: (id: string, input: Partial<OrchestrationWorkflowInput>) =>
+    orchestrationInvoke<{ workflow: OrchestrationWorkflow }>("orchestration.updateWorkflow", {
+      id,
+      ...input,
+    }),
+  orchestrationDeleteWorkflow: (id: string) =>
+    orchestrationInvoke<{ ok: boolean; deleted: number }>("orchestration.deleteWorkflow", { id }),
+  orchestrationListWorkflowRuns: () =>
+    orchestrationInvoke<{ runs: OrchestrationWorkflowRun[] }>("orchestration.listWorkflowRuns"),
+  orchestrationTriggerWorkflow: (id: string) =>
+    orchestrationInvoke<{ run: OrchestrationWorkflowRun }>("orchestration.triggerWorkflow", { id }),
+  orchestrationListAutomations: () =>
+    orchestrationInvoke<{ automations: OrchestrationAutomation[] }>(
+      "orchestration.listAutomations",
+    ),
+  orchestrationCreateAutomation: (input: OrchestrationAutomationInput) =>
+    orchestrationInvoke<{ automation: OrchestrationAutomation }>(
+      "orchestration.createAutomation",
+      input,
+    ),
+  orchestrationUpdateAutomation: (id: string, input: Partial<OrchestrationAutomationInput>) =>
+    orchestrationInvoke<{ automation: OrchestrationAutomation }>(
+      "orchestration.updateAutomation",
+      { id, ...input },
+    ),
+  orchestrationDeleteAutomation: (id: string) =>
+    orchestrationInvoke<{ ok: boolean; deleted: number }>("orchestration.deleteAutomation", { id }),
+  orchestrationListAutomationRuns: () =>
+    orchestrationInvoke<{ runs: OrchestrationAutomationRun[] }>("orchestration.listAutomationRuns"),
+  orchestrationTriggerAutomation: (id: string) =>
+    orchestrationInvoke<{ run: OrchestrationAutomationRun }>(
+      "orchestration.triggerAutomation",
+      { id },
+    ),
+  orchestrationListChannels: () =>
+    orchestrationInvoke<{ channels: OrchestrationChannel[] }>("orchestration.listChannels"),
+  orchestrationListChannelRuns: () =>
+    orchestrationInvoke<{ runs: OrchestrationChannelRun[] }>("orchestration.listChannelRuns"),
+  // ---- Asset center (read-only) ------------------------------------------
+  assetListProfiles: (projectPath?: string) =>
+    invoke<{ profiles: AssetProfile[] }>(IPC.invoke.assetListProfiles, {
+      ...(projectPath ? { projectPath } : {}),
+    }),
+  assetListAffects: (projectPath?: string) =>
+    invoke<{ affects: AssetAffect[] }>(IPC.invoke.assetListAffects, {
+      ...(projectPath ? { projectPath } : {}),
+    }),
+  assetListExperiences: (projectPath?: string) =>
+    invoke<{ experiences: AssetExperience[] }>(IPC.invoke.assetListExperiences, {
+      ...(projectPath ? { projectPath } : {}),
+    }),
+  assetListJournals: (projectPath?: string) =>
+    invoke<{ journals: AssetJournal[] }>(IPC.invoke.assetListJournals, {
+      ...(projectPath ? { projectPath } : {}),
+    }),
+  assetListBenchmarks: (projectPath?: string) =>
+    invoke<{ benchmarks: AssetBenchmark[] }>(IPC.invoke.assetListBenchmarks, {
+      ...(projectPath ? { projectPath } : {}),
+    }),
   // ---- Knowledge base -----------------------------------------------------
   knowledgeListLibraries: () =>
     invoke<{ libraries: KnowledgeLibrary[] }>(IPC.invoke.knowledgeListLibraries),
@@ -807,6 +943,19 @@ export const api = {
     ),
   knowledgeGetDocument: (input: { libraryId: string; documentId: string }) =>
     invoke<KnowledgeDocumentPreview>(IPC.invoke.knowledgeGetDocument, input),
+  /** The stored body, backfilled on first read for pre-v38 rows. */
+  knowledgeGetDocumentContent: (input: { libraryId: string; documentId: string }) =>
+    invoke<KnowledgeDocumentContent>(IPC.invoke.knowledgeGetDocumentContent, input),
+  /** Rewrites a Markdown/text body and rechunks it in one host transaction. */
+  knowledgeSaveDocumentContent: (input: {
+    libraryId: string;
+    documentId: string;
+    content: string;
+  }) =>
+    invoke<{ document: KnowledgeDocument }>(
+      IPC.invoke.knowledgeSaveDocumentContent,
+      input,
+    ),
   /** Opens the native file picker in main and imports the chosen files. */
   knowledgeImportFiles: (libraryId: string) =>
     invoke<KnowledgeImportFilesResult>(IPC.invoke.knowledgeImportFiles, libraryId),
@@ -819,6 +968,18 @@ export const api = {
       IPC.invoke.knowledgeSearch,
       input,
     ),
+  /** Grounded answer: retrieval in host-core, one completion in main. */
+  knowledgeAsk: (input: KnowledgeAskInput) =>
+    invoke<KnowledgeAskResult>(IPC.invoke.knowledgeAsk, input),
+  /** Records the question in the library activity trail. */
+  knowledgeRecordAsk: (input: { libraryId: string; question: string }) =>
+    invoke<{ recorded: boolean }>(IPC.invoke.knowledgeRecordAsk, input),
+  /** Folder pages derived from stored bodies; recomputed on every read. */
+  knowledgeWiki: (libraryId: string) =>
+    invoke<KnowledgeWikiResult>(IPC.invoke.knowledgeWiki, libraryId),
+  /** Document/folder graph with link and shared-title edges. */
+  knowledgeGraph: (libraryId: string) =>
+    invoke<KnowledgeGraphResult>(IPC.invoke.knowledgeGraph, libraryId),
   knowledgeIndexLibrary: (libraryId: string) =>
     invoke<KnowledgeIndexResult>(IPC.invoke.knowledgeIndexLibrary, libraryId),
   knowledgeListActivities: (input?: { libraryId?: string; limit?: number }) =>
@@ -1390,6 +1551,12 @@ export const api = {
   uninstallPlugin: (id: string) => invoke(IPC.invoke.pluginUninstall, id),
   setPluginAutoUpdate: (id: string, enabled: boolean) =>
     invoke(IPC.invoke.pluginSetAutoUpdate, { id, enabled }),
+  /**
+   * Mark an installed plugin as built-in (removal becomes disable-only), or
+   * clear that mark. Bundled plugins are already built-in and ignore it.
+   */
+  setPluginLocalBuiltin: (id: string, enabled: boolean) =>
+    invoke<{ plugin?: PluginSummary }>(IPC.invoke.pluginSetLocalBuiltin, { id, enabled }),
   getPluginSettings: (id: string) =>
     invoke<{ settings: PluginSettingDefinition[] }>(IPC.invoke.pluginSettingsGet, id),
   runPluginComposerTransform: (input: {
@@ -1629,6 +1796,12 @@ export const api = {
    * entry existence, with titles resolved for the active locale (ADR 0104).
    */
   listPluginViews: () => invoke<PluginViewMeta[]>(IPC.invoke.pluginViews),
+  /** Top-level workbench surfaces contributed by loaded plugins. */
+  listPluginWorkbenches: () =>
+    invoke<PluginWorkbenchMeta[]>(IPC.invoke.pluginWorkbenches),
+  /** Create or reuse a plugin workbench's web contents. Does not show it. */
+  pluginWorkbenchOpen: (pluginId: string, workbenchId: string) =>
+    invoke(IPC.invoke.pluginWorkbenchOpen, { pluginId, workbenchId }),
   /** Create or reuse the view's web contents. Does not show it. */
   pluginViewOpen: (
     pluginId: string,
@@ -2229,6 +2402,15 @@ export const api = {
     return window.piDesktop.on(IPC.event.pluginChanged, (payload) =>
       listener((payload ?? {}) as { reason?: string; pluginId?: string }),
     );
+  },
+  /**
+   * A shell workbench asked to hand the window back to the host
+   * (`pi-desktop/shell/event/exit`). The shell page cannot reach this renderer,
+   * so main relays the request; the listener restores the default workbench.
+   */
+  onShellExit: (listener: () => void) => {
+    if (!window.piDesktop?.on) return () => undefined;
+    return window.piDesktop.on(IPC.event.shellExit, () => listener());
   },
   onSettingsChanged: (listener: (patch: Record<string, unknown>) => void) => {
     if (!window.piDesktop?.on) return () => undefined;

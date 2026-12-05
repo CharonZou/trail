@@ -23,6 +23,7 @@ import type {
   PluginSummary,
   PluginTheme,
   PluginViewMeta,
+  PluginWorkbenchMeta,
   ProjectGroupAppearance,
   ProjectWorkspace,
   ProviderPublic,
@@ -53,6 +54,7 @@ import type {
 } from "../lib/composer-smart-stop";
 import type { SidebarSessionOutcome } from "../lib/sidebar-session-status";
 import type { WorkPanelContext, WorkPanelTab } from "../lib/work-panel-tabs";
+import type { WorkbenchRef } from "../features/workbench/workbench-registry";
 
 export type { WorkPanelTab } from "../lib/work-panel-tabs";
 
@@ -181,6 +183,8 @@ export type AppState = {
   pluginThemes: PluginTheme[];
   /** Work panel views contributed by loaded plugins, in menu order. */
   pluginViews: PluginViewMeta[];
+  /** Top-level workbench surfaces contributed by loaded plugins, in switcher order. */
+  pluginWorkbenches: PluginWorkbenchMeta[];
   /** Per-session permission queue, oldest first. */
   pendingPermissions: PermissionQueues;
   /** Inline asktool requests, queued per session without an expiry. */
@@ -201,7 +205,22 @@ export type AppState = {
   toasts: ToastItem[];
   notifications: AppNotification[];
   unreadNotificationCount: number;
-  page: "chat" | "scheduled" | "plugins" | "assets" | "knowledge" | "apps" | "settings";
+  page:
+    | "chat"
+    | "workbenches"
+    | "orchestration"
+    | "tasks"
+    | "workflows"
+    | "bots"
+    | "automation"
+    | "scheduled"
+    | "plugins"
+    | "assets"
+    | "knowledge"
+    | "apps"
+    | "settings";
+  /** Active top-level workbench surface; defaults to the normal workbench. */
+  workbench: WorkbenchRef;
   /** Tab ids come from the shared settings index. */
   settingsTab: SettingsTabId;
   /** Pending row anchor (i18n key) to flash after landing on a settings tab. */
@@ -362,6 +381,8 @@ export type AppState = {
   refreshPluginThemes: () => Promise<void>;
   /** Reload contributed work panel views. */
   refreshPluginViews: () => Promise<void>;
+  /** Reload contributed top-level workbench surfaces. */
+  refreshPluginWorkbenches: () => Promise<void>;
   refreshNotifications: () => Promise<void>;
   /** Returns true only when this event was accepted as a new durable row. */
   receiveNotification: (notification: AppNotification) => boolean;
@@ -378,6 +399,7 @@ export type AppState = {
   handleAgentEvent: (envelope: AgentEventEnvelope) => void;
   handlePlansChanged: (event: PlanningStateEvent) => void;
   setPage: (page: AppState["page"], opts?: { record?: boolean }) => void;
+  setWorkbench: (ref: WorkbenchRef) => void;
   setSettingsTab: (tab: AppState["settingsTab"]) => void;
   setSettingsAnchor: (key: string | null) => void;
   navBack: () => void;

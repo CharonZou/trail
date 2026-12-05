@@ -4,9 +4,10 @@ import { PermissionChips, RatingChip } from "./presentation";
 import { ReviewTicker } from "./ReviewTicker";
 import {
   formatDate,
-  monogram,
   showsVerifiedBadge,
 } from "./model";
+import { isBuiltinModeId } from "./builtin-modes";
+import { PluginMark } from "./PluginMark";
 import type { PluginsPageModel } from "./usePluginsPage";
 
 export function MarketplacePanel({
@@ -22,6 +23,8 @@ export function MarketplacePanel({
   market,
   visibleMarket,
   installedById,
+  enabledById,
+  enterBuiltinMode,
   selectedId,
   openDetail,
   isPluginBusy,
@@ -58,7 +61,7 @@ export function MarketplacePanel({
                     aria-pressed={category === value}
                     onClick={() => setCategory(category === value ? "" : value)}
                   >
-                    {value}
+                    {t(`plugins.category.${value}`, { defaultValue: value })}
                   </button>
                 ))}
               </div>
@@ -104,6 +107,8 @@ export function MarketplacePanel({
               <div className="plugins-card-grid" role="list">
                 {visibleMarket.map((item) => {
                   const installed = installedById.get(item.id);
+                  const builtin = isBuiltinModeId(item.id);
+                  const builtinEnabled = builtin && enabledById.get(item.id) === true;
                   const upgradable = !!installed && !!item.updateAvailable;
                   // Older hosts do not report the field; absence means the
                   // catalog was trusted, so only an explicit false blocks.
@@ -117,17 +122,31 @@ export function MarketplacePanel({
                       <button
                         type="button"
                         className="plugins-card-hit"
-                        aria-label={t("plugins.viewDetailsOf", { name: item.name })}
-                        onClick={() => void openDetail(item.id)}
+                        aria-label={
+                          builtin
+                            ? t("plugins.enterMode", { name: item.name })
+                            : t("plugins.viewDetailsOf", { name: item.name })
+                        }
+                        onClick={() =>
+                          builtin ? enterBuiltinMode(item.id) : void openDetail(item.id)
+                        }
                       >
                         <span className="plugins-card-head">
-                          <span className="plugins-card-glyph" aria-hidden>
-                            {monogram(item.name)}
-                          </span>
+                          <PluginMark
+                            className="plugins-card-glyph"
+                            id={item.id}
+                            name={item.name}
+                            categories={item.categories}
+                          />
                           <span className="plugins-card-ident">
                             <span className="plugins-card-title">
                               <span className="plugins-card-name">{item.name}</span>
-                              {showsVerifiedBadge(item) ? (
+                              {builtin ? (
+                                <span className="plugins-card-badge">
+                                  {t("plugins.builtinMode")}
+                                </span>
+                              ) : null}
+                              {!builtin && showsVerifiedBadge(item) ? (
                                 <span
                                   className="plugins-verified"
                                   title={t("plugins.verified")}
@@ -162,8 +181,7 @@ export function MarketplacePanel({
                                   : t("plugins.updatedOn", {
                                       date: formatDate(item.updatedAt, locale),
                                     })}
-                              </span>
-                            </span>
+                              </span>                            </span>
                           </span>
                         </span>
                         <span className="plugins-card-desc">{item.description}</span>
@@ -176,7 +194,27 @@ export function MarketplacePanel({
                           showDot={false}
                         />
                         <ReviewTicker ticker={reviewTickers[item.id]} />
-                        {installed && !upgradable ? (
+                        {builtin && builtinEnabled ? (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={isPluginBusy(item.id)}
+                            onClick={() => enterBuiltinMode(item.id)}
+                          >
+                            {t("plugins.enterModeLabel")}
+                          </Button>
+                        ) : builtin ? (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            disabled={isPluginBusy(item.id)}
+                            onClick={() => enterBuiltinMode(item.id)}
+                          >
+                            {isPluginBusy(item.id)
+                              ? t("plugins.enablingMode")
+                              : t("plugins.enableMode")}
+                          </Button>
+                        ) : installed && !upgradable ? (
                           <span className="plugins-installed-mark">
                             <IconCheck size={13} />
                             {t("plugins.installedLabel")}

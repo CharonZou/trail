@@ -14,6 +14,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import { TooltipButton, cx } from "./ui";
 
@@ -31,9 +32,11 @@ import { useSessionHoverCard } from "../features/sessions/useSessionHoverCard";
 import { isDefaultSessionTitle, useAppStore } from "../stores/app-store";
 import {
   getGlobalPinnedSessions,
+  groupSessionsBySource,
   normalizeProjectPath,
   sessionArchived,
   sessionPinned,
+  type SessionSourceGroup,
 } from "../lib/sidebar-session-groups";
 import {
   getVisibleProjectSessions,
@@ -82,6 +85,14 @@ import {
   sidebarResetWidth,
 } from "../lib/sidebar-resize";
 import { BrandLogo } from "./BrandLogo";
+import {
+  findWorkbench,
+  isOrchestrationWorkbench,
+  mergeWorkbenches,
+  resolveWorkbenchRef,
+} from "../features/workbench/workbench-registry";
+import { workbenchNavigation } from "../features/workbench/workbench-navigation";
+import { OrchestrationSidebarPanel } from "../features/orchestration/OrchestrationSidebarPanel";
 import { NotificationCenter } from "./NotificationCenter";
 import {
   WorktreeBadge,
@@ -111,16 +122,20 @@ import {
   IconArchiveRestore,
   IconArrowUpDown,
   IconBookOpen,
+  IconBot,
   IconBrowser,
+  IconListChecks,
   IconPlug,
   IconBranch,
   IconCheck,
+  IconChat,
   IconChevronDown,
   IconCopy,
   IconCircleAlert,
   IconDatabase,
   IconNewSession,
   IconFolder,
+  IconLayoutGrid,
   IconMore,
   IconNewProject,
   IconPin,
@@ -129,7 +144,9 @@ import {
   IconSettings,
   IconStar,
   IconTrash,
+  IconWorkflow,
   IconX,
+  IconZap,
 } from "./icons";
 
 type ProjectEntry = {
@@ -284,6 +301,8 @@ export function Sidebar({
   const navBack = useAppStore((s) => s.navBack);
   const canNavBack = useAppStore((s) => s.canNavBack);
   const page = useAppStore((s) => s.page);
+  const workbench = useAppStore((s) => s.workbench);
+  const pluginWorkbenches = useAppStore((s) => s.pluginWorkbenches);
   const settings = useAppStore((s) => s.settings);
   // Project headers must answer "is anything running under here?" while the
   // group is collapsed, so both affordances are resolved once per render
@@ -1042,13 +1061,27 @@ export function Sidebar({
 
   const temporarySessions = useMemo(
     () => filtered
-      .filter((session) => !normalizeProjectPath(session.projectPath) && !(isRemoteSession(session) && session.remoteProjectId))
+      .filter((session) =>
+        !normalizeProjectPath(session.projectPath) &&
+        !(isRemoteSession(session) && session.remoteProjectId) &&
+        !session.sessionSource,
+      )
       .sort(compareSessions),
     [filtered, compareSessions],
   );
   const temporarySessionHistory = useMemo(
     () => temporarySessions.filter((session) => !pinnedSessionIds.has(session.id)),
     [temporarySessions, pinnedSessionIds],
+  );
+  // Sessions imported under a plugin `contributes.sessionSources` are grouped
+  // under their source label rather than mixed into the standalone list.
+  const sourceGroups = useMemo(
+    () => groupSessionsBySource(filtered, pinnedSessionIds, compareSessions),
+    [filtered, pinnedSessionIds, compareSessions],
+  );
+  const standaloneSessions = useMemo(
+    () => [...temporarySessions, ...sourceGroups.flatMap((group) => group.sessions)],
+    [temporarySessions, sourceGroups],
   );
   const remoteProjectGroups = useMemo(() => groupRemoteProjectSessions(
     filtered.filter((session) => isRemoteSession(session) && !pinnedSessionIds.has(session.id)), compareSessions,
@@ -1065,10 +1098,11 @@ export function Sidebar({
       }
     }
     for (const group of remoteProjectGroups) for (const session of group.sessions) ids.push(session.id);
+    for (const group of sourceGroups) for (const session of group.sessions) ids.push(session.id);
     // Then temporary (standalone) sessions
     for (const s of temporarySessionHistory) ids.push(s.id);
     return ids;
-  }, [pinnedSessions, projectEntries, pinnedSessionIds, temporarySessionHistory, remoteProjectGroups]);
+  }, [pinnedSessions, projectEntries, pinnedSessionIds, temporarySessionHistory, remoteProjectGroups, sourceGroups]);
 
   /** Handle multi-select click on a session row. Returns true if the click was consumed by multi-select. */
   const handleMultiSelectClick = (event: React.MouseEvent, sessionId: string): boolean => {
@@ -1309,7 +1343,7 @@ export function Sidebar({
                   item.id !== session.id &&
                   !sessionArchived(item, sessionMeta[item.id]),
               )
-          : temporarySessions.find(
+          : standaloneSessions.find(
               (item) =>
                 item.id !== session.id &&
                 !sessionArchived(item, sessionMeta[item.id]),
@@ -1351,7 +1385,7 @@ export function Sidebar({
       ? projectEntries.find(
           (entry) => entry.key === normalizeProjectPath(session.projectPath),
         )?.sessions ?? []
-      : temporarySessions;
+      : standaloneSessions;
     const next = wasActive
       ? sameScope.find(
           (item) =>
@@ -2470,6 +2504,50 @@ export function Sidebar({
     );
   };
 
+  const renderSourceGroup = (group: SessionSourceGroup) => {
+    const labelId = `sidebar-source-${group.sourceId}`;
+    return (
+      <section
+        key={group.sourceId}
+        className="sidebar-session-group source-group"
+        aria-labelledby={labelId}
+        data-sidebar-source-group={group.sourceId}
+      >
+        <div className="sidebar-session-group-header">
+          <span id={labelId} className="sidebar-session-group-title">
+            {group.label}
+          </span>
+        </div>
+        <div className="sidebar-session-group-body source">
+          {group.subgroups
+            ? group.subgroups.map((sub) => {
+                const subLabel =
+                  sub.kind === "task"
+                    ? t("nav.subgroup.task", { value: sub.value })
+                    : sub.kind === "role"
+                      ? t("nav.subgroup.role", { value: sub.value })
+                      : t("nav.subgroup.chat");
+                return (
+                  <div key={sub.key} className="sidebar-session-subgroup">
+                    <div className="sidebar-session-subgroup-header">
+                      <span className="sidebar-session-subgroup-title">{subLabel}</span>
+                    </div>
+                    {renderSessionRows(sub.sessions, {
+                      temporary: true,
+                      showLastReplyDate: settings?.sidebarSessionTime === true,
+                    })}
+                  </div>
+                );
+              })
+            : renderSessionRows(group.sessions, {
+                temporary: true,
+                showLastReplyDate: settings?.sidebarSessionTime === true,
+              })}
+        </div>
+      </section>
+    );
+  };
+
   /**
    * One panel renders whatever menu is open. The content builders above decide
    * which rows exist, so this stays placement and nothing else.
@@ -2556,6 +2634,25 @@ export function Sidebar({
     return null;
   };
 
+  const activeWorkbench = findWorkbench(
+    resolveWorkbenchRef(workbench, mergeWorkbenches(pluginWorkbenches)),
+    mergeWorkbenches(pluginWorkbenches),
+  );
+  const orchestrationMode = isOrchestrationWorkbench(activeWorkbench);
+  const homePage: typeof page = orchestrationMode ? "orchestration" : "chat";
+  const navigationPresentation: Partial<Record<typeof page, { label: string; icon: ReactNode }>> = {
+    workbenches: { label: t("workbench.hub.title"), icon: <IconLayoutGrid size={14} aria-hidden /> },
+    orchestration: { label: t("orchestration.nav.dashboard"), icon: <IconChat size={14} aria-hidden /> },
+    tasks: { label: t("orchestration.nav.tasks"), icon: <IconListChecks size={14} aria-hidden /> },
+    workflows: { label: t("orchestration.nav.workflows"), icon: <IconWorkflow size={14} aria-hidden /> },
+    bots: { label: t("orchestration.nav.bots"), icon: <IconBot size={14} aria-hidden /> },
+    automation: { label: t("orchestration.nav.automation"), icon: <IconZap size={14} aria-hidden /> },
+    knowledge: { label: t("knowledge.title"), icon: <IconBookOpen size={14} aria-hidden /> },
+    assets: { label: t("assets.title"), icon: <IconDatabase size={14} aria-hidden /> },
+    apps: { label: t("agentApps.title"), icon: <IconBrowser size={14} aria-hidden /> },
+    plugins: { label: t("nav.plugins"), icon: <IconPlug size={14} aria-hidden /> },
+  };
+
   return (
     <aside
       className={cx("sidebar", "sidebar-surface", className)}
@@ -2569,7 +2666,7 @@ export function Sidebar({
           data-nav="home"
           tooltip={t("nav.home")}
           ariaLabel={t("nav.home")}
-          onClick={() => setPage("chat")}
+          onClick={() => setPage(homePage)}
         >
           <BrandLogo size={20} />
           <span>{t("app.shellName")}</span>
@@ -2596,65 +2693,32 @@ export function Sidebar({
       <div className="sidebar-body no-drag">
 
         <div className="sidebar-extensions">
-          <TooltipButton
-            type="button"
-            className={`extensions-entry ${page === "assets" ? "active" : ""}`}
-            data-nav="assets"
-            tooltip={t("assets.title")}
-            ariaLabel={t("assets.title")}
-            onClick={() => page === "assets"
-              ? (canNavBack() ? navBack() : setPage("chat"))
-              : setPage("assets")}
-            aria-pressed={page === "assets"}
-          >
-            <IconDatabase size={14} aria-hidden />
-            <span>{t("assets.title")}</span>
-          </TooltipButton>
-          <TooltipButton
-            type="button"
-            className={`extensions-entry ${page === "plugins" ? "active" : ""}`}
-            data-nav="plugins"
-            tooltip={t("nav.plugins")}
-            ariaLabel={t("nav.plugins")}
-            onClick={() => page === "plugins"
-              ? (canNavBack() ? navBack() : setPage("chat"))
-              : setPage("plugins")}
-            aria-pressed={page === "plugins"}
-          >
-            <IconPlug size={14} aria-hidden />
-            <span>{t("nav.plugins")}</span>
-          </TooltipButton>
-          <TooltipButton
-            type="button"
-            className={`extensions-entry ${page === "knowledge" ? "active" : ""}`}
-            data-nav="knowledge"
-            tooltip={t("knowledge.title")}
-            ariaLabel={t("knowledge.title")}
-            onClick={() => page === "knowledge"
-              ? (canNavBack() ? navBack() : setPage("chat"))
-              : setPage("knowledge")}
-            aria-pressed={page === "knowledge"}
-          >
-            <IconBookOpen size={14} aria-hidden />
-            <span>{t("knowledge.title")}</span>
-          </TooltipButton>
-          <TooltipButton
-            type="button"
-            className={`extensions-entry ${page === "apps" ? "active" : ""}`}
-            data-nav="apps"
-            tooltip={t("agentApps.title")}
-            ariaLabel={t("agentApps.title")}
-            onClick={() => page === "apps"
-              ? (canNavBack() ? navBack() : setPage("chat"))
-              : setPage("apps")}
-            aria-pressed={page === "apps"}
-          >
-            <IconBrowser size={14} aria-hidden />
-            <span>{t("agentApps.title")}</span>
-          </TooltipButton>
+          {workbenchNavigation(activeWorkbench).map((target) => {
+            const presentation = navigationPresentation[target];
+            if (!presentation) return null;
+            return (
+              <TooltipButton
+                key={target}
+                type="button"
+                className={cx("extensions-entry", page === target && "active")}
+                data-nav={target}
+                tooltip={presentation.label}
+                ariaLabel={presentation.label}
+                onClick={() => page === target
+                  ? (canNavBack() ? navBack() : setPage(homePage))
+                  : setPage(target)}
+                aria-pressed={page === target}
+              >
+                {presentation.icon}
+                <span>{presentation.label}</span>
+              </TooltipButton>
+            );
+          })}
         </div>
 
-        {pinnedSessions.length > 0 ? (
+        {orchestrationMode ? <OrchestrationSidebarPanel /> : null}
+
+        {!orchestrationMode && pinnedSessions.length > 0 ? (
           <section
             className="sidebar-pinned-sessions"
             aria-labelledby="sidebar-pinned-label"
@@ -2671,6 +2735,7 @@ export function Sidebar({
           </section>
         ) : null}
 
+        {!orchestrationMode ? (
         <section
           className="sidebar-standalone-sessions"
           aria-labelledby="sidebar-standalone-sessions-label"
@@ -2744,12 +2809,15 @@ export function Sidebar({
           >
             {temporarySessionHistory.length > 0 ? (
               renderSessionRows(temporarySessionHistory, { temporary: true })
-            ) : temporarySessions.length === 0 ? (
+            ) : standaloneSessions.length === 0 ? (
               <div className="sidebar-session-empty">{t("nav.noTemporarySessions")}</div>
             ) : null}
           </div>
         </section>
+        ) : null}
 
+        {!orchestrationMode ? (
+        <>
         <div
           className="sidebar-list-toolbar"
           data-sidebar-section="projects"
@@ -2814,7 +2882,10 @@ export function Sidebar({
               temporary: false,
               showLastReplyDate: settings?.sidebarSessionTime === true,
             })} />
+          {sourceGroups.map(renderSourceGroup)}
         </div>
+        </>
+        ) : null}
 
         <div className="sidebar-footer no-drag">
           <div className="footer-actions">

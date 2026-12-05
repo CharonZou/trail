@@ -60,6 +60,8 @@ export function useAppShellRuntime() {
   const bootstrap = useAppStore((s) => s.bootstrap);
   const ready = useAppStore((s) => s.ready);
   const page = useAppStore((s) => s.page);
+  const workbench = useAppStore((s) => s.workbench);
+  const pluginWorkbenches = useAppStore((s) => s.pluginWorkbenches);
   const activeSessionId = useAppStore((s) => s.activeSessionId);
   const acknowledgeSessionOutcome = useAppStore(
     (s) => s.acknowledgeSessionOutcome,
@@ -548,7 +550,10 @@ export function useAppShellRuntime() {
   // project changes the list as much as installing a plugin does.
   useEffect(() => {
     if (!ready) return;
-    const refresh = () => void useAppStore.getState().refreshPluginViews();
+    const refresh = () => {
+      void useAppStore.getState().refreshPluginViews();
+      void useAppStore.getState().refreshPluginWorkbenches();
+    };
     refresh();
     return api.onPluginChanged(refresh);
   }, [ready, projectPath]);
@@ -1093,6 +1098,8 @@ export function useAppShellRuntime() {
     t,
     ready,
     page,
+    workbench,
+    pluginWorkbenches,
     activeSessionId,
     workPanelOpen,
     searchOpen,

@@ -773,16 +773,22 @@ struct SessionViewParams {
     message_count: i64,
     created_at: i64,
     updated_at: i64,
+    role_code: Option<String>,
+    kind: Option<String>,
+    task_id: Option<String>,
 }
 
 type OwnedSessionRow = (
     String,
-    String,
+    Option<String>,
     String,
     i64,
     i64,
     i64,
     Option<i64>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
     Option<String>,
 );
 
@@ -796,6 +802,9 @@ fn session_view(params: SessionViewParams) -> Value {
         message_count,
         created_at,
         updated_at,
+        role_code,
+        kind,
+        task_id,
     } = params;
     json!({
         "sessionId": session_id,
@@ -806,6 +815,9 @@ fn session_view(params: SessionViewParams) -> Value {
         "messageCount": message_count,
         "originKind": "imported",
         "bound": { "workspace": project_id.is_some(), "model": false },
+        "roleCode": role_code,
+        "kind": kind,
+        "taskId": task_id,
         "createdAt": ms_to_ts(created_at),
         "updatedAt": ms_to_ts(updated_at),
     })
@@ -841,9 +853,10 @@ pub fn list(db: &Database, plugin_id: &str, params_value: &Value) -> Result<Valu
         .transpose()?;
     let mut sql = String::from(
         "SELECT s.id, s.title, s.source, oi.external_id, s.project_id, s.last_seq,
-                s.created_at, s.updated_at
+                s.created_at, s.updated_at, l.role_code, l.kind, l.task_id
          FROM sessions s
          JOIN session_import_origins oi ON oi.session_id = s.id
+         LEFT JOIN orchestration_session_links l ON l.session_id = s.id
          WHERE oi.plugin_id = ?1 AND s.deleted_at IS NULL",
     );
     if source.is_some() {
@@ -894,6 +907,9 @@ pub fn list(db: &Database, plugin_id: &str, params_value: &Value) -> Result<Valu
             message_count: row.get(5)?,
             created_at: row.get(6)?,
             updated_at: row.get(7)?,
+            role_code: row.get(8)?,
+            kind: row.get(9)?,
+            task_id: row.get(10)?,
         }));
     }
     let next_cursor = (items.len() == page_limit).then(|| (offset + items.len()).to_string());
@@ -914,9 +930,11 @@ fn own_session_row(
         .conn()
         .prepare_cached(
             "SELECT s.title, s.source, oi.external_id, s.last_seq,
-                    s.created_at, s.updated_at, s.project_id, oi.origin_json
+                    s.created_at, s.updated_at, s.project_id, oi.origin_json,
+                    l.role_code, l.kind, l.task_id
              FROM sessions s
              JOIN session_import_origins oi ON oi.session_id = s.id
+             LEFT JOIN orchestration_session_links l ON l.session_id = s.id
              WHERE oi.plugin_id = ?1 AND s.id = ?2 AND s.deleted_at IS NULL",
         )?
         .query_row(params![plugin_id, session_id], |row| {
@@ -929,6 +947,9 @@ fn own_session_row(
                 row.get(5)?,
                 row.get(6)?,
                 row.get(7)?,
+                row.get(8)?,
+                row.get(9)?,
+                row.get(10)?,
             ))
         })
         .optional()?)
@@ -966,6 +987,9 @@ pub fn get(db: &Database, plugin_id: &str, params_value: &Value) -> Result<Value
         updated_at,
         project_id,
         origin_json,
+        role_code,
+        kind,
+        task_id,
     )) = own_session_row(db, plugin_id, &session_id)?
     else {
         return Err(not_found("session not found"));
@@ -975,6 +999,7 @@ pub fn get(db: &Database, plugin_id: &str, params_value: &Value) -> Result<Value
         .transpose()?
         .flatten();
     let history = history_from_json(origin_json);
+    let source = source.unwrap_or_default();
     Ok(json!({
         "sessionId": session_id,
         "title": title,
@@ -987,6 +1012,9 @@ pub fn get(db: &Database, plugin_id: &str, params_value: &Value) -> Result<Value
         "providerId": Value::Null,
         "bound": { "workspace": project_id.is_some(), "model": false },
         "history": history,
+        "roleCode": role_code,
+        "kind": kind,
+        "taskId": task_id,
         "messageCount": message_count,
         "createdAt": ms_to_ts(created_at),
         "updatedAt": ms_to_ts(updated_at),
@@ -1091,6 +1119,99 @@ pub fn list_messages(db: &Database, plugin_id: &str, params_value: &Value) -> Re
         response.insert("nextCursor".into(), Value::String(cursor));
     }
     Ok(Value::Object(response))
+}
+
+pub fn create(db: &Database, plugin_id: &str, params: &Value) -> Result<Value> {
+    validate_payload(params)?;
+    if plugin_id.trim().is_empty() {
+        return Err(invalid("pluginId required"));
+    }
+    let source = validate_source(
+        params
+            .get("source")
+            .and_then(Value::as_str)
+            .unwrap_or_default(),
+    )?;
+    let source_label = parse_source_label(params)?;
+    let title = params
+        .get("title")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .filter(|v| !v.trim().is_empty());
+    let role_code = optional_text(
+        params
+            .get("roleCode")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+        "roleCode",
+        64,
+    )?;
+    let kind = optional_text(
+        params
+            .get("kind")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+        "kind",
+        16,
+    )?;
+    let task_id = optional_text(
+        params
+            .get("taskId")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+        "taskId",
+        64,
+    )?;
+
+    let session = sessions::create_session_with_options(
+        db,
+        sessions::SessionCreateOptions {
+            title,
+            mode: None,
+            provider_id: None,
+            model_id: None,
+            project_path: None,
+            thinking_level: None,
+            permission_mode: None,
+            fast_mode: false,
+            role_code,
+            kind,
+            task_id,
+        },
+    )?;
+
+    // Bind the new session to this plugin's origin so list/own scoping sees it.
+    let external_id = Uuid::new_v4().to_string();
+    let now = now_ms();
+    let origin_json = serde_json::to_string(&json!({ "created": true }))?;
+    db.conn().execute(
+        "INSERT INTO session_import_origins (
+                plugin_id, source_id, external_id, session_id, source_label,
+                origin_json, created_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![
+            plugin_id,
+            source,
+            external_id,
+            session.id,
+            source_label,
+            origin_json,
+            now,
+        ],
+    )?;
+
+    Ok(json!({
+        "sessionId": session.id,
+        "title": session.title,
+        "source": source,
+        "externalId": external_id,
+        "roleCode": session.role_code,
+        "kind": session.kind,
+        "taskId": session.task_id,
+        "messageCount": 0,
+        "createdAt": session.created_at,
+        "updatedAt": session.updated_at,
+    }))
 }
 
 pub fn rename(db: &Database, plugin_id: &str, params_value: &Value) -> Result<Value> {
@@ -1587,5 +1708,53 @@ mod tests {
         assert_eq!(page["items"][0]["origin"], "external");
         assert_eq!(page["items"][0]["contentTruncated"], true);
         assert_eq!(page["nextCursor"], "1");
+    }
+
+    #[test]
+    fn create_persists_orchestration_ownership_and_reads_back() {
+        let (_dir, db) = db();
+        let created = create(
+            &db,
+            "plugin.one",
+            &json!({
+                "source": "orchestration-sessions",
+                "title": "任务会话",
+                "roleCode": "planner",
+                "kind": "task",
+                "taskId": "t-9",
+            }),
+        )
+        .unwrap();
+        assert_eq!(created["roleCode"], "planner");
+        assert_eq!(created["kind"], "task");
+        assert_eq!(created["taskId"], "t-9");
+        let id = created["sessionId"].as_str().unwrap().to_string();
+
+        let detail = get(&db, "plugin.one", &json!({ "sessionId": id })).unwrap();
+        assert_eq!(detail["roleCode"], "planner");
+        assert_eq!(detail["kind"], "task");
+        assert_eq!(detail["taskId"], "t-9");
+
+        let listed = list(
+            &db,
+            "plugin.one",
+            &json!({ "source": "orchestration-sessions" }),
+        )
+        .unwrap();
+        let item = &listed["items"][0];
+        assert_eq!(item["roleCode"], "planner");
+        assert_eq!(item["kind"], "task");
+        assert_eq!(item["taskId"], "t-9");
+    }
+
+    #[test]
+    fn create_rejects_invalid_orchestration_kind() {
+        let (_dir, db) = db();
+        let result = create(
+            &db,
+            "plugin.one",
+            &json!({ "source": "orchestration-sessions", "kind": "bogus" }),
+        );
+        assert!(result.is_err());
     }
 }

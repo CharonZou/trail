@@ -1,6 +1,10 @@
 import { app, BrowserWindow, crashReporter, Menu, safeStorage } from "electron";
 import { createScheduledRunner } from "../runtime/scheduled-runner";
 import {
+  createOrchestrationScheduler,
+  type OrchestrationScheduler,
+} from "../runtime/orchestration-scheduler";
+import {
   APP_NAME,
   APP_VERSION,
   ErrorCodes,
@@ -264,6 +268,7 @@ export function registerApplicationStartup(deps: StartupDependencies): void {
     }).catch((error: unknown) => {
       logger.app("runtime", "warn", "remote host boot failed", { data: String(error) });
     });
+    let orchestrationScheduler: OrchestrationScheduler | null = null;
     state.agentHostBridge = createAgentHostBridge({
       invoke: invokeIpc,
       channels: IPC.invoke,
@@ -273,6 +278,8 @@ export function registerApplicationStartup(deps: StartupDependencies): void {
         sendToRenderer(IPC.event.agentQueueChanged, event);
         deps.onSessionQueueChange?.();
       },
+      onTurnSettled: (sessionId, turnId, status) =>
+        orchestrationScheduler?.settle(sessionId, turnId, status),
       log: (level, message, data) => logger.app("runtime", level, message, { data }),
     });
     const control = createMcpControlController({
@@ -309,6 +316,19 @@ export function registerApplicationStartup(deps: StartupDependencies): void {
     });
     scheduledRunner.start();
     app.once("before-quit", () => scheduledRunner.stop());
+
+    orchestrationScheduler = createOrchestrationScheduler({
+      getHost,
+      pushTurn: (request) => {
+        const bridge = state.agentHostBridge;
+        if (!bridge) throw new Error("agent host bridge unavailable");
+        return bridge.queue.push(request);
+      },
+      report: (error) =>
+        logger.app("runtime", "warn", "orchestration scheduler failed", { data: String(error) }),
+    });
+    orchestrationScheduler.start();
+    app.once("before-quit", () => orchestrationScheduler?.stop());
     if (!bootError && state.agentHostBridge) {
       // Restore the persisted turn queue now that host-core answers. Restored
       // entries stay held until a controller attaches (D375).
@@ -415,6 +435,10 @@ export function registerApplicationStartup(deps: StartupDependencies): void {
                  api.channels.invoke.projectRemove,
                  { path: "trail-boot-probe-unknown-project" },
                );
+               // Workbench surfaces contributed by loaded plugins; the boot
+               // probe records the refs so the sidebar switcher contract can be
+               // checked end to end without a GUI gesture.
+               const workbenches = await api.invoke(api.channels.invoke.pluginWorkbenches);
                return {
                  ok: version?.ok === true,
                  version: version?.data?.version,
@@ -425,6 +449,14 @@ export function registerApplicationStartup(deps: StartupDependencies): void {
                    ok: projectRemove?.ok === true,
                    removed: projectRemove?.data?.removed ?? null,
                    sessionsRemoved: projectRemove?.data?.sessionsRemoved ?? null,
+                 },
+                 workbenches: {
+                   ok: workbenches?.ok === true,
+                   entries: Array.isArray(workbenches?.data)
+                     ? workbenches.data.map(function (w) {
+                         return w.pluginId + "/" + w.workbenchId;
+                       })
+                     : [],
                  },
                };
              })()`,

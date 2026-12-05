@@ -92,7 +92,7 @@ test("count interpolations carry plural forms in both catalogs", () => {
   }
 });
 
-test("the extensions page keeps only installed and market tabs", () => {
+test("the extensions page groups plugins, skills, and connectors under top-level tabs", () => {
   assert.match(pageSrc, /type TabId = "installed" \| "market"/);
   for (const id of [
     "plugins-tab-installed",
@@ -100,7 +100,12 @@ test("the extensions page keeps only installed and market tabs", () => {
     "plugins-panel-installed",
     "plugins-panel-market",
   ]) {
-    assert.ok(pageSrc.includes(id), `missing extension surface ${id}`);
+    assert.ok(pageSrc.includes(id), `missing plugin surface ${id}`);
+  }
+  // The shell's three top-level surfaces use the extensions-tab affordance;
+  // the legacy per-capability plugin tab/panel ids are not revived.
+  for (const id of ["plugins", "skills", "connectors"]) {
+    assert.match(pageSrc, new RegExp(`extTab${id[0].toUpperCase()}${id.slice(1)}`));
   }
   for (const id of ["mcp", "skills", "subagents"]) {
     assert.doesNotMatch(pageSrc, new RegExp(`plugins-(?:tab|panel)-${id}`));

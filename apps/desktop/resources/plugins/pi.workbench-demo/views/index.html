@@ -1,0 +1,1612 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="pi-plugin-chrome" content="v2" />
+    <title>Orchestration Mode</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f5f6f8;
+        --panel: rgba(255, 255, 255, 0.94);
+        --panel-border: rgba(15, 23, 42, 0.08);
+        --text: #1f2329;
+        --text-soft: #646a73;
+        --text-faint: #8f959e;
+        --nav-bg: rgba(255, 255, 255, 0.72);
+        --nav-active: #e6f4ea;
+        --nav-active-text: #18794e;
+        --badge-bg: #e6f4ea;
+        --badge-text: #18794e;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #16181d;
+          --panel: rgba(32, 35, 42, 0.94);
+          --panel-border: rgba(255, 255, 255, 0.1);
+          --text: #e6e8eb;
+          --text-soft: #a8adb5;
+          --text-faint: #7d838c;
+          --nav-bg: rgba(32, 35, 42, 0.72);
+          --nav-active: rgba(24, 121, 78, 0.22);
+          --nav-active-text: #5cc98a;
+          --badge-bg: rgba(24, 121, 78, 0.22);
+          --badge-text: #5cc98a;
+        }
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        display: flex;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Microsoft YaHei", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .side {
+        width: 232px;
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 16px 10px 12px;
+        background: var(--nav-bg);
+        border-right: 1px solid var(--panel-border);
+        overflow-y: auto;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 2px 10px 14px;
+      }
+      .brand .logo {
+        width: 28px;
+        height: 28px;
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 9px;
+        background: var(--badge-bg);
+        color: var(--badge-text);
+      }
+      .brand .logo svg {
+        width: 16px;
+        height: 16px;
+      }
+      .brand .brand-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+      .brand h1 {
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+      .brand .badge {
+        align-self: flex-start;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--badge-bg);
+        color: var(--badge-text);
+      }
+      .nav-group-label {
+        padding: 12px 12px 4px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        color: var(--text-faint);
+      }
+      .nav {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .nav button {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        text-align: left;
+        font: inherit;
+        font-size: 13.5px;
+        color: var(--text-soft);
+        padding: 9px 12px;
+        border-radius: 10px;
+        cursor: pointer;
+      }
+      .nav button .nav-ic {
+        width: 18px;
+        height: 18px;
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .nav button .nav-ic svg {
+        width: 15px;
+        height: 15px;
+      }
+      .nav button:hover {
+        color: var(--text);
+      }
+      .nav button.active {
+        background: var(--nav-active);
+        color: var(--nav-active-text);
+        font-weight: 600;
+      }
+      .side-footer {
+        margin-top: auto;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 10px 4px;
+        border-top: 1px solid var(--panel-border);
+      }
+      .side-footer .account-ic {
+        width: 28px;
+        height: 28px;
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+        background: var(--badge-bg);
+        color: var(--badge-text);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .side-footer .account-name {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .side-footer .account-meta {
+        font-size: 11px;
+        color: var(--text-faint);
+      }
+      .side .meta {
+        padding: 6px 10px 0;
+        font-size: 11px;
+        color: var(--text-faint);
+        font-variant-numeric: tabular-nums;
+      }
+      .auth-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        width: 100%;
+      }
+      .auth-btn {
+        appearance: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid var(--panel-border);
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .auth-btn:hover {
+        border-color: var(--nav-active-text);
+      }
+      .auth-btn .nav-ic svg {
+        width: 14px;
+        height: 14px;
+      }
+      .account-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+      .account-signout {
+        margin-left: auto;
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--text-faint);
+        font: inherit;
+        font-size: 11px;
+        cursor: pointer;
+        padding: 4px 6px;
+        border-radius: 6px;
+      }
+      .account-signout:hover {
+        color: var(--text);
+        background: var(--nav-active);
+      }
+      .main {
+        flex: 1;
+        overflow: auto;
+        padding: 32px 36px;
+      }
+      .panel {
+        max-width: 640px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .panel h2 {
+        font-size: 20px;
+        font-weight: 600;
+      }
+      .panel .body {
+        font-size: 14px;
+        line-height: 1.7;
+        color: var(--text-soft);
+      }
+      .panel .empty {
+        padding: 22px 24px;
+        border-radius: 16px;
+        background: var(--panel);
+        border: 1px dashed var(--panel-border);
+      }
+      .panel .empty p {
+        font-size: 13px;
+        color: var(--text-faint);
+      }
+      .stat-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .stat-card {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 18px 20px;
+        border-radius: 16px;
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+      }
+      .stat-value {
+        font-size: 24px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .stat-label {
+        font-size: 12px;
+        color: var(--text-faint);
+      }
+      .list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .row {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 14px 16px;
+        border-radius: 14px;
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+      }
+      .row-main {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .row-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--text-soft);
+      }
+      .tag {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 9px;
+        border-radius: 999px;
+        background: var(--badge-bg);
+        color: var(--badge-text);
+      }
+      .row .desc {
+        font-size: 12.5px;
+        line-height: 1.6;
+        color: var(--text-soft);
+      }
+      .create-form {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 16px 18px;
+        border-radius: 16px;
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+      }
+      .create-form h3 {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 12px;
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .field label {
+        font-size: 12px;
+        color: var(--text-soft);
+      }
+      .field input,
+      .field select,
+      .field textarea {
+        font: inherit;
+        font-size: 13px;
+        color: var(--text);
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid var(--panel-border);
+        background: var(--bg);
+      }
+      .form-actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .form-actions button {
+        appearance: none;
+        border: 0;
+        cursor: pointer;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 8px 16px;
+        border-radius: 10px;
+        background: var(--badge-bg);
+        color: var(--badge-text);
+      }
+      .form-status {
+        font-size: 12px;
+      }
+      .form-status.ok {
+        color: var(--nav-active-text);
+      }
+      .form-status.err {
+        color: #d83931;
+      }
+      .check-line {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        color: var(--text-soft);
+        cursor: pointer;
+      }
+      .row-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 4px;
+      }
+      .link-btn {
+        appearance: none;
+        border: 1px solid var(--panel-border);
+        background: var(--bg);
+        color: var(--text-soft);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        padding: 6px 14px;
+        border-radius: 10px;
+        cursor: pointer;
+      }
+      .link-btn:hover {
+        color: var(--text);
+        border-color: var(--text-faint);
+      }
+      .link-btn.primary {
+        background: var(--badge-bg);
+        color: var(--badge-text);
+        border-color: transparent;
+      }
+      .link-btn.danger {
+        color: #d54848;
+        border-color: rgba(213, 72, 72, 0.35);
+      }
+      .link-btn.danger:hover {
+        color: #e05555;
+        border-color: rgba(213, 72, 72, 0.6);
+      }
+    </style>
+  </head>
+  <body>
+    <aside class="side">
+      <div class="brand">
+        <span class="logo" aria-hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="16" height="16" x="4" y="4" rx="3" />
+            <path d="M8 15v-3M12 15V9M16 15v-5" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <h1>编排模式</h1>
+          <span class="badge">PLUGIN MODE</span>
+        </span>
+      </div>
+
+      <span class="nav-group-label">概览</span>
+      <nav class="nav" id="nav">
+        <button type="button" data-route="console">
+          <span class="nav-ic" aria-hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          </span>
+          <span>指挥台</span>
+        </button>
+      </nav>
+
+      <span class="nav-group-label">编排</span>
+      <nav class="nav">
+        <button type="button" data-route="tasks">
+          <span class="nav-ic" aria-hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><rect width="6" height="6" x="3" y="4" rx="1"/></svg>
+          </span>
+          <span>任务中心</span>
+        </button>
+        <button type="button" data-route="workflow">
+          <span class="nav-ic" aria-hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+          </span>
+          <span>工作流编排</span>
+        </button>
+        <button type="button" data-route="employees">
+          <span class="nav-ic" aria-hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/></svg>
+          </span>
+          <span>智能体员工 / 岗位</span>
+        </button>
+        <button type="button" data-route="departments">
+          <span class="nav-ic" aria-hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M8 10h.01"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 14h.01"/><path d="M16 14h.01"/><path d="M12 14h.01"/></svg>
+          </span>
+          <span>部门</span>
+        </button>
+      </nav>
+
+      <span class="nav-group-label">协同</span>
+      <nav class="nav">
+        <button type="button" data-route="knowledge">
+          <span class="nav-ic" aria-hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-2 2h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>
+          </span>
+          <span>知识库</span>
+        </button>
+        <button type="button" data-route="automation">
+          <span class="nav-ic" aria-hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </span>
+          <span>自动化规则</span>
+        </button>
+        <button type="button" data-route="channels">
+          <span class="nav-ic" aria-hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+          </span>
+          <span>IM 渠道</span>
+        </button>
+        <button type="button" data-route="governance">
+          <span class="nav-ic" aria-hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+          </span>
+          <span>治理与审批</span>
+        </button>
+      </nav>
+
+      <div class="side-footer" id="account-area">
+        <div class="auth-stack" id="account-signed-out">
+          <button type="button" class="auth-btn" data-auth="local">
+            <span class="nav-ic" aria-hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="10" x="4" y="7" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </span>
+            <span>本地登录</span>
+          </button>
+          <button type="button" class="auth-btn" data-auth="github">
+            <span class="nav-ic" aria-hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            </span>
+            <span>GitHub 登录</span>
+          </button>
+        </div>
+        <div class="account-signed-in" id="account-signed-in" hidden>
+          <span class="account-ic" id="account-ic">U</span>
+          <span class="account-text">
+            <span class="account-name" id="account-name">本地用户</span>
+            <span class="account-meta" id="account-meta">本地登录</span>
+          </span>
+          <button type="button" class="account-signout" id="account-signout">退出</button>
+        </div>
+      </div>
+      <span class="meta">demo · pi.workbench-demo</span>
+    </aside>
+
+    <main class="main">
+      <section class="panel" data-panel="console">
+        <h2>指挥台</h2>
+        <p class="body">全局总览：任务进展、在跑会话、模型与员工状态。数据经宿主只读通道读取，不含凭据与正文。</p>
+        <div class="stat-row">
+          <div class="stat-card">
+            <span class="stat-value" id="stat-models">—</span>
+            <span class="stat-label">可用模型</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value" id="stat-assets">—</span>
+            <span class="stat-label">资产条目</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value" id="stat-session">—</span>
+            <span class="stat-label">当前会话</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value" id="stat-roles">—</span>
+            <span class="stat-label">在岗岗位</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value" id="stat-tasks">—</span>
+            <span class="stat-label">任务总数</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-value" id="stat-pending-approvals">—</span>
+            <span class="stat-label">待审批</span>
+          </div>
+        </div>
+        <div class="empty"><p>占位分区：编排总览的任务流与员工状态待后续阶段挂载到这里。</p></div>
+        <form class="create-form" data-form="session">
+          <h3>新建编排会话</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label>标题</label>
+              <input name="title" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>会话类型</label>
+              <select name="kind">
+                <option value="chat" selected>闲聊</option>
+                <option value="duty">岗位值守</option>
+                <option value="task">任务会话</option>
+                <option value="legacy">历史会话</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>归属岗位编码</label>
+              <input name="roleCode" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>绑定任务编码</label>
+              <input name="taskId" autocomplete="off" />
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit">创建会话</button>
+            <span class="form-status" data-status></span>
+          </div>
+        </form>
+      </section>
+      <section class="panel" data-panel="tasks" hidden>
+        <h2>任务中心</h2>
+        <p class="body">分配给各智能体员工的任务清单、优先级与执行状态。</p>
+        <form class="create-form" data-form="task">
+          <h3>新建任务</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label>标题 *</label>
+              <input name="title" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>负责岗位编码</label>
+              <input name="roleCode" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>风险级别</label>
+              <select name="riskLevel">
+                <option value="low">低</option>
+                <option value="medium" selected>中</option>
+                <option value="high">高</option>
+                <option value="critical">严重</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>负责人</label>
+              <input name="assignedTo" autocomplete="off" />
+            </div>
+            <div class="field" style="grid-column: 1 / -1">
+              <label>描述</label>
+              <textarea name="description" rows="2"></textarea>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit">创建任务</button>
+            <button type="button" class="link-btn" data-cancel-edit hidden>取消编辑</button>
+            <span class="form-status" data-status></span>
+          </div>
+        </form>
+        <div class="list" id="list-tasks"></div>
+      </section>
+      <section class="panel" data-panel="workflow" hidden>
+        <h2>工作流编排</h2>
+        <p class="body">把岗位、模型、知识库与工具连成可复用的自动化流程。</p>
+        <form class="create-form" data-form="workflow">
+          <h3>新建工作流</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label>名称 *</label>
+              <input name="name" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>触发方式</label>
+              <select name="triggerType">
+                <option value="manual">手动</option>
+                <option value="schedule">定时</option>
+                <option value="webhook">Webhook</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>状态</label>
+              <select name="status">
+                <option value="active">启用</option>
+                <option value="paused">暂停</option>
+                <option value="draft">草稿</option>
+              </select>
+            </div>
+            <div class="field" style="grid-column: 1 / -1">
+              <label>描述</label>
+              <textarea name="description" rows="2"></textarea>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit">创建工作流</button>
+            <button type="button" class="link-btn" data-cancel-edit hidden>取消编辑</button>
+            <span class="form-status" data-status></span>
+          </div>
+        </form>
+        <div class="list" id="list-workflows"></div>
+        <h3>运行记录</h3>
+        <div class="list" id="list-workflow-runs"></div>
+      </section>
+      <section class="panel" data-panel="employees" hidden>
+        <h2>智能体员工 / 岗位</h2>
+        <p class="body">角色设定、技能挂载、模型选择与职责边界。</p>
+        <form class="create-form" data-form="role">
+          <h3>新建岗位</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label>编码 *</label>
+              <input name="code" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>名称 *</label>
+              <input name="name" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>部门</label>
+              <input name="department" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>模型</label>
+              <input name="modelName" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>自主级别</label>
+              <select name="autonomyLevel">
+                <option value="approval_for_all">全部审批</option>
+                <option value="approval_for_risky">风险项审批</option>
+                <option value="full_auto">全自动</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit">创建岗位</button>
+            <button type="button" class="link-btn" data-cancel-edit hidden>取消编辑</button>
+            <span class="form-status" data-status></span>
+          </div>
+        </form>
+        <div class="list" id="list-roles"></div>
+      </section>
+      <section class="panel" data-panel="departments" hidden>
+        <h2>部门</h2>
+        <p class="body">按职能分组的员工编排与协作关系。</p>
+        <form class="create-form" data-form="department">
+          <h3>新建部门</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label>名称 *</label>
+              <input name="name" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>负责人岗位编码</label>
+              <input name="headCode" autocomplete="off" />
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit">创建部门</button>
+            <button type="button" class="link-btn" data-cancel-edit hidden>取消编辑</button>
+            <span class="form-status" data-status></span>
+          </div>
+        </form>
+        <div class="list" id="list-departments"></div>
+      </section>
+      <section class="panel" data-panel="knowledge" hidden>
+        <h2>知识库</h2>
+        <p class="body">复用宿主既有技能、子智能体与项目记忆，插件内不另建向量库。</p>
+        <div class="list" id="list-knowledge"></div>
+      </section>
+      <section class="panel" data-panel="automation" hidden>
+        <h2>自动化规则</h2>
+        <p class="body">触发条件、执行动作与运行历史。</p>
+        <form class="create-form" data-form="automation">
+          <h3>新建自动化规则</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label>名称 *</label>
+              <input name="name" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>触发条件表达式</label>
+              <input name="triggerExpr" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>状态</label>
+              <select name="status">
+                <option value="active">启用</option>
+                <option value="paused">暂停</option>
+                <option value="draft">草稿</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>启用</label>
+              <label class="check-line"><input type="checkbox" name="enabled" checked /> 规则生效</label>
+            </div>
+            <div class="field" style="grid-column: 1 / -1">
+              <label>描述</label>
+              <textarea name="description" rows="2"></textarea>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit">创建自动化规则</button>
+            <button type="button" class="link-btn" data-cancel-edit hidden>取消编辑</button>
+            <span class="form-status" data-status></span>
+          </div>
+        </form>
+        <div class="list" id="list-automations"></div>
+        <h3>运行记录</h3>
+        <div class="list" id="list-automation-runs"></div>
+      </section>
+      <section class="panel" data-panel="channels" hidden>
+        <h2>IM 渠道</h2>
+        <p class="body">消息接入与会话来源绑定；凭据存宿主凭据库，此处仅存引用。</p>
+        <form class="create-form" data-form="channel">
+          <h3>新建渠道</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label>类型</label>
+              <select name="type">
+                <option value="webhook">Webhook</option>
+                <option value="feishu">飞书</option>
+                <option value="dingtalk">钉钉</option>
+                <option value="wechat">微信</option>
+                <option value="desktop">桌面</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>名称 *</label>
+              <input name="name" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>应用 ID</label>
+              <input name="appId" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>凭据引用（非明文密钥）</label>
+              <input name="credentialRef" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>默认会话 ID</label>
+              <input name="defaultChatId" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>状态</label>
+              <select name="status">
+                <option value="active">启用</option>
+                <option value="paused">暂停</option>
+                <option value="draft">草稿</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>启用</label>
+              <label class="check-line"><input type="checkbox" name="enabled" checked /> 渠道生效</label>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit">创建渠道</button>
+            <button type="button" class="link-btn" data-cancel-edit hidden>取消编辑</button>
+            <span class="form-status" data-status></span>
+          </div>
+        </form>
+        <div class="list" id="list-channels"></div>
+        <h3>渠道运行记录</h3>
+        <div class="list" id="list-channel-runs"></div>
+      </section>
+      <section class="panel" data-panel="governance" hidden>
+        <h2>治理与审批</h2>
+        <p class="body">权限、操作审计与变更审批。</p>
+        <form class="create-form" data-form="approval">
+          <h3>提交审批单</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label>任务 ID *</label>
+              <input name="taskId" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>审批岗位编码 *</label>
+              <input name="roleCode" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>通知渠道</label>
+              <select name="channel">
+                <option value="desktop">桌面</option>
+                <option value="feishu">飞书</option>
+                <option value="wecom">企业微信</option>
+                <option value="dingtalk">钉钉</option>
+                <option value="slack">Slack</option>
+                <option value="telegram">Telegram</option>
+                <option value="other">其他</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>备注</label>
+              <input name="comment" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label>超时截止（可选）</label>
+              <input type="datetime-local" name="expiresAt" />
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit">提交审批</button>
+            <span class="form-status" data-status></span>
+          </div>
+        </form>
+        <div class="list" id="list-approvals"></div>
+        <h3>近期用量</h3>
+        <div class="list" id="list-usage"></div>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        var items = document.querySelectorAll("[data-route]");
+        var panels = document.querySelectorAll("[data-panel]");
+        var loaded = {};
+        var knownRoutes = Array.prototype.map.call(items, function (item) {
+          return item.dataset.route;
+        });
+        // The host passes the workbench's declared default route through the
+        // `piViewOpen` location query on first load. Anything outside the
+        // known routes falls back to the console rather than rendering blank.
+        function initialRoute() {
+          var requested = new URLSearchParams(window.location.search).get("piViewOpen");
+          if (requested && knownRoutes.indexOf(requested) !== -1) return requested;
+          return "console";
+        }
+        function show(route) {
+          panels.forEach(function (panel) {
+            panel.hidden = panel.dataset.panel !== route;
+          });
+          items.forEach(function (item) {
+            item.classList.toggle("active", item.dataset.route === route);
+          });
+          load(route);
+        }
+        function load(route) {
+          if (loaded[route]) return;
+          loaded[route] = true;
+          if (route === "console") loadConsole();
+          else if (route === "tasks") loadTasks();
+          else if (route === "employees") loadRoles();
+          else if (route === "departments") loadDepartments();
+          else if (route === "knowledge") loadKnowledge();
+          else if (route === "workflow") loadWorkflows();
+          else if (route === "automation") loadAutomations();
+          else if (route === "channels") loadChannels();
+          else if (route === "governance") loadApprovals();
+        }
+        items.forEach(function (item) {
+          item.addEventListener("click", function () {
+            show(item.dataset.route);
+          });
+        });
+
+        // Account sign-in placeholder with two methods (local / GitHub). This
+        // demo only swaps the in-memory UI state; real credential storage and
+        // the OAuth round-trip land later behind the host auth bridge.
+        (function setupAccount() {
+          var signedOut = document.getElementById("account-signed-out");
+          var signedIn = document.getElementById("account-signed-in");
+          if (!signedOut || !signedIn) return;
+          var ic = document.getElementById("account-ic");
+          var name = document.getElementById("account-name");
+          var meta = document.getElementById("account-meta");
+          var signOut = document.getElementById("account-signout");
+
+          function showIn(method) {
+            var isGithub = method === "github";
+            ic.textContent = isGithub ? "G" : "U";
+            name.textContent = isGithub ? "GitHub 用户" : "本地用户";
+            meta.textContent = isGithub ? "GitHub 登录" : "本地登录";
+            signedOut.hidden = true;
+            signedIn.hidden = false;
+          }
+          function showOut() {
+            signedIn.hidden = true;
+            signedOut.hidden = false;
+          }
+          Array.prototype.forEach.call(
+            signedOut.querySelectorAll("[data-auth]"),
+            function (btn) {
+              btn.addEventListener("click", function () {
+                showIn(btn.dataset.auth);
+              });
+            },
+          );
+          if (signOut) signOut.addEventListener("click", showOut);
+        })();
+
+        // Read-only overview over the panel bridge. Every channel degrades to
+        // an empty/unknown state on permission denial or bridge absence, so a
+        // missing grant never blanks the whole surface.
+        function invoke(channel, payload) {
+          var bridge = window.pluginBridge;
+          if (!bridge || typeof bridge.invoke !== "function") return Promise.resolve(undefined);
+          return Promise.resolve(bridge.invoke(channel, payload || {})).then(function (res) {
+            return res && typeof res === "object" && "data" in res ? res.data : res;
+          });
+        }
+        // Write path: a missing bridge or a rejected host call surfaces as an
+        // error so the form can show a message instead of failing silently.
+        function invokeWrite(channel, payload) {
+          var bridge = window.pluginBridge;
+          if (!bridge || typeof bridge.invoke !== "function") {
+            return Promise.reject(new Error("写通道不可用"));
+          }
+          return Promise.resolve(bridge.invoke(channel, payload || {}));
+        }
+        function setText(id, value) {
+          var el = document.getElementById(id);
+          if (el) el.textContent = value;
+        }
+        function assetCount(assets) {
+          if (!assets) return 0;
+          return (
+            (assets.skills ? assets.skills.length : 0) +
+            (assets.subagents ? assets.subagents.length : 0) +
+            (assets.memories ? assets.memories.length : 0)
+          );
+        }
+
+        var TASK_STATUS = {
+          proposed: "待提交",
+          pending_approval: "待审批",
+          approved: "已批准",
+          rejected: "已驳回",
+          executing: "执行中",
+          completed: "已完成",
+          failed: "失败",
+        };
+        var RISK = { low: "低", medium: "中", high: "高", critical: "严重" };
+        var TASK_SOURCE = { console: "控制台", workflow: "工作流", automation: "自动化" };
+        var ROLE_STATUS = { active: "在岗", paused: "暂停", draft: "草稿" };
+        var AUTONOMY = {
+          full_auto: "全自动",
+          approval_for_risky: "风险项审批",
+          approval_for_all: "全部审批",
+        };
+        var APPROVAL_STATUS = {
+          pending: "待处理",
+          approved: "已批准",
+          rejected: "已驳回",
+          timeout: "超时",
+          escalated: "已升级",
+        };
+        var CHANNEL = {
+          desktop: "桌面",
+          feishu: "飞书",
+          wecom: "企业微信",
+          dingtalk: "钉钉",
+          slack: "Slack",
+          telegram: "Telegram",
+          other: "其他",
+        };
+        var WF_TRIGGER = { manual: "手动", schedule: "定时", webhook: "Webhook" };
+        var FLOW_STATUS = { active: "启用", paused: "暂停", draft: "草稿" };
+        var RUN_STATUS = { pending: "待运行", running: "运行中", completed: "已完成", failed: "失败" };
+        var CHANNEL_TYPE = { feishu: "飞书", dingtalk: "钉钉", wechat: "微信", webhook: "Webhook", desktop: "桌面" };
+        var CHANNEL_DIRECTION = { inbound: "接入", outbound: "发出" };
+
+        function esc(text) {
+          var d = document.createElement("div");
+          d.textContent = text == null ? "" : String(text);
+          return d.innerHTML;
+        }
+        function tag(label) {
+          return '<span class="tag">' + esc(label) + "</span>";
+        }
+        function listOf(res, key) {
+          return res && Array.isArray(res[key]) ? res[key] : [];
+        }
+        function fetchList(channel, key, payload) {
+          return invoke(channel, payload || {}).then(function (res) {
+            return listOf(res, key);
+          });
+        }
+        function emptyList(el, message) {
+          if (!el) return;
+          el.innerHTML = '<div class="empty"><p>' + esc(message) + "</p></div>";
+        }
+        function renderList(el, items, renderRow) {
+          if (!el) return;
+          if (!items.length) {
+            emptyList(el, "暂无记录。");
+            return;
+          }
+          el.innerHTML = "";
+          items.forEach(function (item) {
+            var row = document.createElement("div");
+            row.className = "row";
+            row.appendChild(renderRow(item));
+            el.appendChild(row);
+          });
+        }
+        function rowShell(title, metaHtml, desc) {
+          var frag = document.createDocumentFragment();
+          var main = document.createElement("div");
+          main.className = "row-main";
+          var titleEl = document.createElement("span");
+          titleEl.textContent = title || "(未命名)";
+          var meta = document.createElement("span");
+          meta.className = "row-meta";
+          meta.innerHTML = metaHtml || "";
+          main.appendChild(titleEl);
+          main.appendChild(meta);
+          frag.appendChild(main);
+          if (desc) {
+            var descEl = document.createElement("div");
+            descEl.className = "desc";
+            descEl.textContent = desc;
+            frag.appendChild(descEl);
+          }
+          return frag;
+        }
+
+        function loadConsole() {
+          Promise.all([
+            invoke("models.list"),
+            invoke("assets.summary"),
+            invoke("session.getActive"),
+            fetchList("orchestration.listRoles", "roles"),
+            fetchList("orchestration.listTasks", "tasks"),
+            fetchList("orchestration.listApprovals", "approvals", { status: "pending" }),
+          ])
+            .then(function (results) {
+              var models = results[0];
+              var assets = results[1];
+              var active = results[2];
+              setText("stat-models", Array.isArray(models) ? String(models.length) : "—");
+              setText("stat-assets", assets ? String(assetCount(assets)) : "—");
+              setText("stat-session", active ? "进行中" : "无选中会话");
+              setText("stat-roles", String(results[3].length));
+              setText("stat-tasks", String(results[4].length));
+              setText("stat-pending-approvals", String(results[5].length));
+            })
+            .catch(function () {
+              // Leave the cards at their "—" placeholders.
+            });
+        }
+
+        function loadKnowledge() {
+          invoke("assets.summary")
+            .then(function (assets) {
+              var items = [];
+              (assets && assets.skills || []).forEach(function (s) {
+                items.push({ kind: "技能", title: s.name, desc: s.description, meta: s.enabled ? "已启用" : "已停用" });
+              });
+              (assets && assets.subagents || []).forEach(function (a) {
+                items.push({ kind: "子智能体", title: a.name, desc: a.description, meta: a.enabled ? "已启用" : "已停用" });
+              });
+              (assets && assets.memories || []).forEach(function (m) {
+                items.push({ kind: "记忆", title: m.title, desc: "" });
+              });
+              renderList(document.getElementById("list-knowledge"), items, function (x) {
+                var meta = tag(x.kind) + (x.meta ? "<span>" + esc(x.meta) + "</span>" : "");
+                return rowShell(x.title, meta, x.desc || "");
+              });
+            })
+            .catch(function () {
+              emptyList(document.getElementById("list-knowledge"), "知识库摘要暂不可用。");
+            });
+        }
+
+        function renderRuns(el, runs, sourceLabel) {
+          renderList(el, runs, function (r) {
+            var status = RUN_STATUS[r.status] || r.status || "—";
+            var source = r.triggerSource || "";
+            var meta = tag(status) + (source ? tag(sourceLabel + "·" + source) : "");
+            var when = r.startedAt || r.createdAt || "";
+            var title = when || r.id || "运行记录";
+            return rowShell(title, meta, r.errorMessage || "");
+          });
+        }
+
+        function loadWorkflows() {
+          Promise.all([
+            fetchList("orchestration.listWorkflows", "workflows"),
+            fetchList("orchestration.listWorkflowRuns", "runs"),
+          ])
+            .then(function (results) {
+              renderList(document.getElementById("list-workflows"), results[0], function (w) {
+                var status = FLOW_STATUS[w.status] || w.status || "—";
+                var trigger = WF_TRIGGER[w.triggerType] || w.triggerType || "—";
+                var meta = tag(status) + tag("触发·" + trigger);
+                var frag = rowShell(w.name, meta, w.description || "");
+                frag.appendChild(
+                  editAction("工作流", "workflow", "workflow", w)
+                );
+                frag.appendChild(
+                  deleteAction("工作流", "orchestration.deleteWorkflow", { id: w.id }, "workflow")
+                );
+                return frag;
+              });
+              renderRuns(document.getElementById("list-workflow-runs"), results[1], "来源");
+            })
+            .catch(function () {
+              emptyList(document.getElementById("list-workflows"), "工作流列表暂不可用。");
+              emptyList(document.getElementById("list-workflow-runs"), "运行记录暂不可用。");
+            });
+        }
+
+        function loadAutomations() {
+          Promise.all([
+            fetchList("orchestration.listAutomations", "automations"),
+            fetchList("orchestration.listAutomationRuns", "runs"),
+          ])
+            .then(function (results) {
+              renderList(document.getElementById("list-automations"), results[0], function (a) {
+                var status = FLOW_STATUS[a.status] || a.status || "—";
+                var state = a.enabled === false ? "已停用" : "启用中";
+                var meta = tag(status) + tag(state) +
+                  (a.triggerExpr ? "<span>条件：" + esc(a.triggerExpr) + "</span>" : "");
+                var frag = rowShell(a.name, meta, a.description || "");
+                frag.appendChild(
+                  editAction("自动化规则", "automation", "automation", a)
+                );
+                frag.appendChild(
+                  deleteAction("自动化规则", "orchestration.deleteAutomation", { id: a.id }, "automation")
+                );
+                return frag;
+              });
+              renderRuns(document.getElementById("list-automation-runs"), results[1], "触发");
+            })
+            .catch(function () {
+              emptyList(document.getElementById("list-automations"), "自动化规则暂不可用。");
+              emptyList(document.getElementById("list-automation-runs"), "运行记录暂不可用。");
+            });
+        }
+
+        function loadChannels() {
+          Promise.all([
+            fetchList("orchestration.listChannels", "channels"),
+            fetchList("orchestration.listChannelRuns", "runs"),
+          ])
+            .then(function (results) {
+              renderList(document.getElementById("list-channels"), results[0], function (c) {
+                var type = CHANNEL_TYPE[c.type] || c.type || "—";
+                var status = FLOW_STATUS[c.status] || c.status || "—";
+                var state = c.enabled === false ? "已停用" : "启用中";
+                var meta = tag(status) + tag(type) + tag(state);
+                var desc = c.defaultChatId ? "默认会话：" + c.defaultChatId : (c.appId ? "应用：" + c.appId : "");
+                var frag = rowShell(c.name, meta, desc);
+                frag.appendChild(
+                  editAction("渠道", "channels", "channel", c)
+                );
+                frag.appendChild(
+                  deleteAction("渠道", "orchestration.deleteChannel", { id: c.id }, "channels")
+                );
+                return frag;
+              });
+              renderList(document.getElementById("list-channel-runs"), results[1], function (r) {
+                var status = RUN_STATUS[r.status] || r.status || "—";
+                var dir = CHANNEL_DIRECTION[r.direction] || r.direction || "—";
+                var meta = tag(status) + tag(dir) + (r.roleCode ? tag("岗位·" + r.roleCode) : "");
+                var when = r.startedAt || r.createdAt || "";
+                return rowShell(when || r.id || "渠道记录", meta, r.errorMessage || "");
+              });
+            })
+            .catch(function () {
+              emptyList(document.getElementById("list-channels"), "渠道列表暂不可用。");
+              emptyList(document.getElementById("list-channel-runs"), "渠道运行记录暂不可用。");
+            });
+        }
+
+        function loadTasks() {
+          fetchList("orchestration.listTasks", "tasks")
+            .then(function (tasks) {
+              renderList(document.getElementById("list-tasks"), tasks, function (t) {
+                var status = TASK_STATUS[t.status] || t.status || "—";
+                var risk = RISK[t.riskLevel] || t.riskLevel || "—";
+                var source = TASK_SOURCE[t.source] || t.source || "";
+                var owner = t.assignedTo || t.roleCode || "未分配";
+                var meta =
+                  tag(status) + tag("风险·" + risk) +
+                  (source ? tag(source) : "") +
+                  '<span>负责人：' + esc(owner) + "</span>";
+                var frag = rowShell(t.title, meta, t.description || "");
+                frag.appendChild(
+                  editAction("任务", "tasks", "task", t)
+                );
+                frag.appendChild(
+                  deleteAction("任务", "orchestration.deleteTask", { id: t.id }, "tasks")
+                );
+                return frag;
+              });
+            })
+            .catch(function () {
+              emptyList(document.getElementById("list-tasks"), "任务列表暂不可用。");
+            });
+        }
+
+        function loadRoles() {
+          fetchList("orchestration.listRoles", "roles")
+            .then(function (roles) {
+              renderList(document.getElementById("list-roles"), roles, function (r) {
+                var status = ROLE_STATUS[r.status] || r.status || "—";
+                var autonomy = AUTONOMY[r.autonomyLevel] || r.autonomyLevel || "";
+                var meta =
+                  tag(status) +
+                  (autonomy ? tag(autonomy) : "") +
+                  '<span>编码：' + esc(r.code) + "</span>" +
+                  (r.department ? '<span>部门：' + esc(r.department) + "</span>" : "") +
+                  (r.modelName ? '<span>模型：' + esc(r.modelName) + "</span>" : "") +
+                  (r.reportsTo ? '<span>汇报线：' + esc(r.reportsTo) + "</span>" : "");
+                var frag = rowShell(r.name || r.code, meta, r.positionCode || "");
+                frag.appendChild(
+                  editAction("岗位", "employees", "role", r)
+                );
+                frag.appendChild(
+                  deleteAction("岗位", "orchestration.deleteRole", { code: r.code }, "employees")
+                );
+                return frag;
+              });
+            })
+            .catch(function () {
+              emptyList(document.getElementById("list-roles"), "岗位列表暂不可用。");
+            });
+        }
+
+        function loadDepartments() {
+          fetchList("orchestration.listDepartments", "departments")
+            .then(function (departments) {
+              renderList(document.getElementById("list-departments"), departments, function (d) {
+                var head = d.headCode || "未指定";
+                var meta = "<span>负责人：" + esc(head) + "</span>";
+                var frag = rowShell(d.name, meta, "");
+                frag.appendChild(
+                  editAction("部门", "departments", "department", d)
+                );
+                frag.appendChild(
+                  deleteAction("部门", "orchestration.deleteDepartment", { id: d.id }, "departments")
+                );
+                return frag;
+              });
+            })
+            .catch(function () {
+              emptyList(document.getElementById("list-departments"), "部门列表暂不可用。");
+            });
+        }
+
+        function loadApprovals() {
+          Promise.all([
+            fetchList("orchestration.listApprovals", "approvals"),
+            fetchList("usage.listTurns", "turns", { limit: 20 }),
+          ])
+            .then(function (results) {
+              renderList(document.getElementById("list-approvals"), results[0], function (a) {
+                var status = APPROVAL_STATUS[a.status] || a.status || "—";
+                var channel = CHANNEL[a.channel] || a.channel || "—";
+                var meta =
+                  tag(status) +
+                  '<span>角色：' + esc(a.roleCode || "—") + "</span>" +
+                  '<span>渠道：' + esc(channel) + "</span>" +
+                  (a.expiresAt ? '<span>截止：' + esc(a.expiresAt) + "</span>" : "");
+                var comment = a.comment || a.rejectionReason || "";
+                var frag = rowShell("任务 " + (a.taskId || "—"), meta, comment);
+                if (a.status === "pending") {
+                  var actions = document.createElement("div");
+                  actions.className = "row-actions";
+                  var approve = document.createElement("button");
+                  approve.type = "button";
+                  approve.className = "link-btn primary";
+                  approve.textContent = "批准";
+                  approve.addEventListener("click", function () {
+                    decideApproval(a.id, "approved");
+                  });
+                  var reject = document.createElement("button");
+                  reject.type = "button";
+                  reject.className = "link-btn";
+                  reject.textContent = "驳回";
+                  reject.addEventListener("click", function () {
+                    decideApproval(a.id, "rejected");
+                  });
+                  actions.appendChild(approve);
+                  actions.appendChild(reject);
+                  frag.appendChild(actions);
+                }
+                return frag;
+              });
+              renderList(document.getElementById("list-usage"), results[1], function (t) {
+                var model = t.modelId || t.providerId || "—";
+                var tokens = "入 " + (t.inputTokens || 0) + " · 出 " + (t.outputTokens || 0);
+                var meta = tag(model) + "<span>" + esc(tokens) + "</span>";
+                return rowShell(t.sessionTitle || t.sessionId || "会话", meta, "");
+              });
+            })
+            .catch(function () {
+              emptyList(document.getElementById("list-approvals"), "审批列表暂不可用。");
+              emptyList(document.getElementById("list-usage"), "用量概览暂不可用。");
+            });
+        }
+
+        function removeRow(channel, payload, route, label) {
+          invokeWrite(channel, payload)
+            .then(function () {
+              reload(route);
+            })
+            .catch(function (error) {
+              window.alert((error && error.message) || label + "删除失败");
+            });
+        }
+        function deleteAction(label, channel, payload, route) {
+          var actions = document.createElement("div");
+          actions.className = "row-actions";
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "link-btn danger";
+          btn.textContent = "删除";
+          btn.addEventListener("click", function () {
+            if (!window.confirm("确认删除该" + label + "？")) return;
+            removeRow(channel, payload, route, label);
+          });
+          actions.appendChild(btn);
+          return actions;
+        }
+
+        function decideApproval(id, decision) {
+          invokeWrite("orchestration.decideApproval", { id: id, decision: decision })
+            .then(function () {
+              reload("governance");
+            })
+            .catch(function (error) {
+              window.alert((error && error.message) || "审批操作失败");
+            });
+        }
+
+        function reload(route) {
+          loaded[route] = false;
+          load(route);
+        }
+        function collectPayload(form) {
+          var payload = {};
+          Array.prototype.forEach.call(form.elements, function (el) {
+            if (!el.name) return;
+            if (el.type === "checkbox") {
+              payload[el.name] = el.checked;
+              return;
+            }
+            var value = el.value == null ? "" : String(el.value).trim();
+            if (value !== "") payload[el.name] = value;
+          });
+          return payload;
+        }
+        var FORM_BINDINGS = {
+          role: {
+            channel: "orchestration.createRole",
+            update: "orchestration.updateRole",
+            route: "employees",
+            label: "岗位",
+            key: "code",
+            locked: ["code"],
+          },
+          department: {
+            channel: "orchestration.createDepartment",
+            update: "orchestration.updateDepartment",
+            route: "departments",
+            label: "部门",
+            key: "id",
+          },
+          task: {
+            channel: "orchestration.createTask",
+            update: "orchestration.updateTask",
+            route: "tasks",
+            label: "任务",
+            key: "id",
+          },
+          workflow: {
+            channel: "orchestration.createWorkflow",
+            update: "orchestration.updateWorkflow",
+            route: "workflow",
+            label: "工作流",
+            key: "id",
+          },
+          automation: {
+            channel: "orchestration.createAutomation",
+            update: "orchestration.updateAutomation",
+            route: "automation",
+            label: "自动化规则",
+            key: "id",
+          },
+          channel: {
+            channel: "orchestration.createChannel",
+            update: "orchestration.updateChannel",
+            route: "channels",
+            label: "渠道",
+            key: "id",
+          },
+          approval: { channel: "orchestration.createApproval", route: "governance", label: "审批单" },
+          session: { channel: "session.create", route: "console", label: "编排会话" },
+        };
+        function fieldOf(form, name) {
+          return Array.prototype.find.call(form.elements, function (el) {
+            return el.name === name;
+          });
+        }
+        function fillForm(form, item) {
+          Array.prototype.forEach.call(form.elements, function (el) {
+            if (!el.name) return;
+            var value = item[el.name];
+            if (el.type === "checkbox") {
+              el.checked = value === true || value === "true";
+              return;
+            }
+            if (value == null) return;
+            el.value = String(value);
+          });
+        }
+        function resetEdit(form, binding) {
+          form.reset();
+          delete form.dataset.editKey;
+          if (binding.locked) {
+            binding.locked.forEach(function (name) {
+              var field = fieldOf(form, name);
+              if (field) field.disabled = false;
+            });
+          }
+          var submit = form.querySelector('button[type="submit"]');
+          if (submit) submit.textContent = "创建" + binding.label;
+          var cancel = form.querySelector("[data-cancel-edit]");
+          if (cancel) cancel.hidden = true;
+          var heading = form.querySelector("h3");
+          if (heading) heading.textContent = "新建" + binding.label;
+        }
+        function startEdit(form, binding, item) {
+          fillForm(form, item);
+          form.dataset.editKey = String(item[binding.key]);
+          if (binding.locked) {
+            binding.locked.forEach(function (name) {
+              var field = fieldOf(form, name);
+              if (field) field.disabled = true;
+            });
+          }
+          var submit = form.querySelector('button[type="submit"]');
+          if (submit) submit.textContent = "保存修改";
+          var cancel = form.querySelector("[data-cancel-edit]");
+          if (cancel) cancel.hidden = false;
+          var heading = form.querySelector("h3");
+          if (heading) heading.textContent = "编辑" + binding.label;
+          var status = form.querySelector("[data-status]");
+          if (status) {
+            status.textContent = "";
+            status.className = "form-status";
+          }
+        }
+        function editAction(label, route, formKey, item) {
+          var actions = document.createElement("div");
+          actions.className = "row-actions";
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "link-btn";
+          btn.textContent = "编辑";
+          btn.addEventListener("click", function () {
+            show(route);
+            var form = document.querySelector('[data-form="' + formKey + '"]');
+            var binding = FORM_BINDINGS[formKey];
+            if (form && binding) startEdit(form, binding, item);
+          });
+          actions.appendChild(btn);
+          return actions;
+        }
+        function bindForms() {
+          Array.prototype.forEach.call(document.querySelectorAll("[data-form]"), function (form) {
+            var binding = FORM_BINDINGS[form.dataset.form];
+            if (!binding) return;
+            var status = form.querySelector("[data-status]");
+            var cancel = form.querySelector("[data-cancel-edit]");
+            if (cancel) {
+              cancel.addEventListener("click", function () {
+                resetEdit(form, binding);
+              });
+            }
+            form.addEventListener("submit", function (event) {
+              event.preventDefault();
+              if (status) {
+                status.textContent = "";
+                status.className = "form-status";
+              }
+              var editing = form.dataset.editKey;
+              var channel = editing ? binding.update : binding.channel;
+              var payload = collectPayload(form);
+              if (editing) payload[binding.key] = editing;
+              if (form.dataset.form === "approval" && payload.expiresAt) {
+                var deadline = new Date(payload.expiresAt).getTime();
+                if (Number.isNaN(deadline)) {
+                  if (status) {
+                    status.textContent = "超时截止时间无效";
+                    status.className = "form-status err";
+                  }
+                  return;
+                }
+                payload.expiresAt = deadline;
+              }
+              invokeWrite(channel, payload)
+                .then(function () {
+                  if (status) {
+                    status.textContent = editing ? "已保存修改" : "已创建" + binding.label;
+                    status.className = "form-status ok";
+                  }
+                  resetEdit(form, binding);
+                  reload(binding.route);
+                })
+                .catch(function (error) {
+                  if (status) {
+                    status.textContent = (error && error.message) || (editing ? "保存失败" : "创建失败");
+                    status.className = "form-status err";
+                  }
+                });
+            });
+          });
+        }
+
+        bindForms();
+        show(initialRoute());
+      })();
+    </script>
+  </body>
+</html>

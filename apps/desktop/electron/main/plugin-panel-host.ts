@@ -108,12 +108,20 @@ export function applyPluginEgressPolicy(
     pluginId: string;
     netDomains?: readonly string[];
     netAnyHost?: boolean;
+    /**
+     * Origins the host itself serves for this plugin (a shell bundle's gateway).
+     * They are reached without an egress declaration because the host, not the
+     * plugin, owns them: the bundle's page and its own contract share one
+     * origin, and nothing outside that origin is admitted.
+     */
+    allowOrigins?: readonly string[];
     allowMicrophone?: boolean;
     onBlockedRequest?: PluginPanelBlockedRequest;
   },
 ): void {
   const domains = input.netDomains ?? [];
   const grant = { domains, anyHost: input.netAnyHost === true };
+  const allowedOrigins = new Set((input.allowOrigins ?? []).map((origin) => origin.replace(/\/+$/, "")));
   ses.webRequest.onBeforeRequest({ urls: ["<all_urls>"] }, (details, callback) => {
     let scheme = "";
     try {
@@ -126,6 +134,16 @@ export function applyPluginEgressPolicy(
     if (PANEL_LOCAL_SCHEMES.has(scheme)) {
       callback({ cancel: false });
       return;
+    }
+    if (allowedOrigins.size > 0) {
+      try {
+        if (allowedOrigins.has(new URL(details.url).origin)) {
+          callback({ cancel: false });
+          return;
+        }
+      } catch {
+        // Fall through to the declare-domain check.
+      }
     }
     if (isNetUrlAllowedWithGrant(details.url, grant)) {
       callback({ cancel: false });

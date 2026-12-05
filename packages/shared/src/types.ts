@@ -27,3 +27,4 @@ export * from "./types/config-sync.js";
 export * from "./types/live-voice.js";
 export * from "./types/knowledge.js";
 export * from "./types/agent-apps.js";
+export * from "./types/assets.js";

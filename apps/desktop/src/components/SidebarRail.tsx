@@ -6,13 +6,25 @@ import { BrandLogo } from "./BrandLogo";
 import { NotificationCenter } from "./NotificationCenter";
 import {
   IconBookOpen,
+  IconBot,
   IconBrowser,
   IconChat,
   IconClock,
   IconDatabase,
+  IconLayoutGrid,
+  IconListChecks,
   IconPlug,
   IconSettings,
+  IconWorkflow,
+  IconZap,
 } from "./icons";
+import {
+  findWorkbench,
+  isOrchestrationWorkbench,
+  mergeWorkbenches,
+  resolveWorkbenchRef,
+} from "../features/workbench/workbench-registry";
+import { workbenchNavigation } from "../features/workbench/workbench-navigation";
 
 /**
  * Collapsed shell rail — the icon-only face of the sidebar.
@@ -33,9 +45,15 @@ import {
 export function SidebarRail({ className }: { className?: string }) {
   const { t } = useTranslation();
   const page = useAppStore((state) => state.page);
+  const workbench = useAppStore((state) => state.workbench);
+  const pluginWorkbenches = useAppStore((state) => state.pluginWorkbenches);
   const setPage = useAppStore((state) => state.setPage);
   const navBack = useAppStore((state) => state.navBack);
   const canNavBack = useAppStore((state) => state.canNavBack);
+
+  const entries = mergeWorkbenches(pluginWorkbenches);
+  const activeWorkbench = findWorkbench(resolveWorkbenchRef(workbench, entries), entries);
+  const homePage: typeof page = isOrchestrationWorkbench(activeWorkbench) ? "orchestration" : "chat";
 
   /* Same affordance as the expanded extensions list: pressing the current
    * destination steps back through history, and an empty stack lands on chat,
@@ -43,7 +61,7 @@ export function SidebarRail({ className }: { className?: string }) {
   const visit = (target: typeof page) => {
     if (page === target) {
       if (canNavBack()) navBack();
-      else setPage("chat");
+      else setPage(homePage);
       return;
     }
     setPage(target);
@@ -68,6 +86,19 @@ export function SidebarRail({ className }: { className?: string }) {
     </TooltipButton>
   );
 
+  const presentation: Partial<Record<typeof page, { label: string; icon: ReactNode }>> = {
+    workbenches: { label: t("workbench.hub.title"), icon: <IconLayoutGrid size={18} /> },
+    orchestration: { label: t("orchestration.nav.dashboard"), icon: <IconChat size={18} /> },
+    tasks: { label: t("orchestration.nav.tasks"), icon: <IconListChecks size={18} /> },
+    workflows: { label: t("orchestration.nav.workflows"), icon: <IconWorkflow size={18} /> },
+    bots: { label: t("orchestration.nav.bots"), icon: <IconBot size={18} /> },
+    automation: { label: t("orchestration.nav.automation"), icon: <IconZap size={18} /> },
+    knowledge: { label: t("knowledge.title"), icon: <IconBookOpen size={18} /> },
+    assets: { label: t("assets.title"), icon: <IconDatabase size={18} /> },
+    apps: { label: t("agentApps.title"), icon: <IconBrowser size={18} /> },
+    plugins: { label: t("nav.plugins"), icon: <IconPlug size={18} /> },
+  };
+
   return (
     <aside
       className={cx("sidebar-rail", className)}
@@ -77,11 +108,10 @@ export function SidebarRail({ className }: { className?: string }) {
         <BrandLogo size={22} />
       </div>
       <div className="sidebar-rail-group">
-        {item("chat", "home", t("nav.home"), <IconChat size={18} />)}
-        {item("assets", "assets", t("assets.title"), <IconDatabase size={18} />)}
-        {item("plugins", "plugins", t("nav.plugins"), <IconPlug size={18} />)}
-        {item("knowledge", "knowledge", t("knowledge.title"), <IconBookOpen size={18} />)}
-        {item("apps", "apps", t("agentApps.title"), <IconBrowser size={18} />)}
+        {workbenchNavigation(activeWorkbench).map((target) => {
+          const entry = presentation[target];
+          return entry ? item(target, target, entry.label, entry.icon) : null;
+        })}
       </div>
       <div className="sidebar-rail-spacer" aria-hidden />
       <div className="sidebar-rail-divider" aria-hidden />

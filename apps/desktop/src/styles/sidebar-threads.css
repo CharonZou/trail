@@ -200,6 +200,27 @@
   white-space: nowrap;
 }
 
+.sidebar-session-subgroup {
+  margin: 2px 0;
+}
+
+.sidebar-session-subgroup-header {
+  display: flex;
+  align-items: center;
+  padding: 2px 6px;
+}
+
+.sidebar-session-subgroup-title {
+  overflow: hidden;
+  color: var(--ds-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: none;
+}
+
 .sidebar-session-group-add {
   display: inline-flex;
   width: 24px;

@@ -398,6 +398,7 @@ export const useAppStore = create<AppState>((set, get) => {
       // restore, so the approval artifact does not fall back to the host file tab
       // and then take a second tab from `selectSession`.
       await get().refreshPluginViews();
+      void get().refreshPluginWorkbenches();
       for (const proposal of activePendingPlans) {
         openPlanArtifact(
           proposal,

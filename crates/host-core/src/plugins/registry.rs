@@ -134,6 +134,8 @@ impl PluginManager {
                     updated_at: Some(now),
                     marketplace: None,
                     auto_update: None,
+                    // Built by the app itself: `bundled` already says so.
+                    local_builtin: None,
                     update_available: None,
                     // A bundled plugin has no publisher to yank it; its
                     // lifecycle is the application's own release cycle.
@@ -320,6 +322,7 @@ impl PluginManager {
             updated_at: Some(now),
             marketplace: None,
             auto_update: Some(false),
+            local_builtin: None,
             update_available: None,
             yanked: None,
             ui: manifest.ui.clone(),
@@ -370,6 +373,37 @@ impl PluginManager {
         Ok(None)
     }
 
+    /// Mark an installed plugin as built-in, or clear that promise again.
+    ///
+    /// Only user-installed plugins have anything to mark: a bundled plugin is
+    /// already built-in and the flag would be a second source of truth, so it
+    /// is ignored there and the row is returned unchanged.
+    pub fn set_local_builtin(&mut self, id: &str, enabled: bool) -> Result<Option<PluginSummary>> {
+        let bundled = self.bundled_ids.contains(id);
+        let mut changed = false;
+        {
+            let Some(plugin) = self.runtime.iter_mut().find(|p| p.id == id) else {
+                return Ok(None);
+            };
+            // Bundled rows already are built-in and dev plugins are not
+            // installs, so neither gets a second flag: the decision only
+            // exists for a plugin the user actually installed.
+            if !bundled && plugin.source != "dev" {
+                plugin.local_builtin = if enabled { Some(true) } else { None };
+                plugin.updated_at = Some(Utc::now().to_rfc3339());
+                changed = true;
+            }
+        }
+        if changed {
+            self.save()?;
+        }
+        Ok(self
+            .runtime
+            .iter()
+            .find(|p| p.id == id)
+            .map(|p| p.localized(&self.locale)))
+    }
+
     pub fn uninstall(&mut self, id: &str) -> Result<bool> {
         let existing = self.get(id);
         // A bundled plugin is part of the application, so there is nothing to
@@ -381,6 +415,17 @@ impl PluginManager {
         // under `plugins/installed` and carries a marketplace source (ADR 0241).
         if self.bundled_ids.contains(id) {
             bail!("PLUGIN_INVALID: a bundled plugin cannot be uninstalled; disable it instead");
+        }
+        // The same promise, made by the user for an installed plugin: marking
+        // it built-in is what keeps it, so removal has to go through clearing
+        // that mark first.
+        if self
+            .runtime
+            .iter()
+            .find(|p| p.id == id)
+            .is_some_and(|p| p.local_builtin == Some(true))
+        {
+            bail!("PLUGIN_INVALID: a plugin marked as built-in cannot be uninstalled; disable it instead");
         }
         let before = self.runtime.len();
         self.runtime.retain(|p| p.id != id);

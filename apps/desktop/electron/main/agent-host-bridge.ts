@@ -52,6 +52,14 @@ type HostLike = {
 /** Interactive cards one read may restore; a session never has many open. */
 const MAX_PENDING_INTERACTIVE = 8;
 
+export type TurnSettledStatus = "completed" | "failed" | "interrupted" | "canceled";
+export type TurnSettledError = {
+  code: string;
+  message: string;
+  retriable: boolean;
+  traceId: string;
+};
+
 export type AgentHostBridgeOptions = {
   invoke: IpcInvoke;
   channels: typeof IPC.invoke;
@@ -61,6 +69,17 @@ export type AgentHostBridgeOptions = {
   isSessionBusy?: (sessionId: string) => boolean;
   /** Renderer fan-out for queue changes (`agent/event/queueChanged`). */
   onQueueChange?: (event: AgentQueueChangedEvent) => void;
+  /**
+   * Fired after a turn settles in the module. Best-effort: a listener failure
+   * must not affect the queue release. The orchestration scheduler subscribes
+   * here to write back the owning task's terminal status.
+   */
+  onTurnSettled?: (
+    sessionId: string,
+    turnId: string,
+    status: TurnSettledStatus,
+    error?: TurnSettledError,
+  ) => void;
   log: (level: "info" | "warn", message: string, data?: Record<string, unknown>) => void;
 };
 
@@ -487,8 +506,8 @@ export function createAgentHostBridge(options: AgentHostBridgeOptions) {
     endTurn(
       sessionId: string,
       turnId: string,
-      status: "completed" | "failed" | "interrupted" | "canceled",
-      error?: { code: string; message: string; retriable: boolean; traceId: string },
+      status: TurnSettledStatus,
+      error?: TurnSettledError,
     ): void {
       abortingSessions.delete(sessionId);
       try {
@@ -500,6 +519,19 @@ export function createAgentHostBridge(options: AgentHostBridgeOptions) {
           status,
           error: String(error_),
         });
+      }
+      // Notify subscribers even if the module settlement threw: otherwise an
+      // owning orchestration task could stay stuck in `executing` forever.
+      if (options.onTurnSettled) {
+        try {
+          options.onTurnSettled(sessionId, turnId, status, error);
+        } catch (error_) {
+          options.log("warn", "onTurnSettled listener failed", {
+            sessionId,
+            turnId,
+            error: String(error_),
+          });
+        }
       }
     },
     onSessionEvent(sessionId: string, listener: (event: RacpEventEnvelope) => void): () => void {

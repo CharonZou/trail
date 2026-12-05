@@ -8,10 +8,7 @@ import {
   rememberPluginLaunch,
 } from "../lib/plugin-launcher-history";
 import { IconArrowUpRight, IconPlug, IconSearch } from "./icons";
-
-function monogram(name: string): string {
-  return Array.from(name.trim())[0]?.toLocaleUpperCase() ?? "P";
-}
+import { PluginMark } from "../features/plugins/PluginMark";
 
 export function PluginLauncher() {
   const { t } = useTranslation();
@@ -217,9 +214,12 @@ export function PluginLauncher() {
                 onPointerMove={() => setHighlighted(index)}
                 onClick={() => void openPlugin(plugin)}
               >
-                <span className="plugin-launcher-monogram" aria-hidden>
-                  {monogram(plugin.name)}
-                </span>
+                <PluginMark
+                  className="plugin-launcher-monogram"
+                  id={plugin.id}
+                  name={plugin.name}
+                  size={34}
+                />
                 <span className="plugin-launcher-option-copy">
                   <strong>{plugin.name}</strong>
                   <span>{plugin.description || plugin.id}</span>

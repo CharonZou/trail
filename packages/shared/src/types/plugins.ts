@@ -135,6 +135,42 @@ export type PluginViewMeta = {
   order: number;
 };
 
+/**
+ * A top-level surface a loaded plugin contributes to the host sidebar's
+ * workbench switcher. Unlike a work-panel view, a workbench replaces the main
+ * area rather than docking inside it.
+ */
+export type PluginWorkbenchMeta = {
+  pluginId: string;
+  /** Plugin-local workbench id from `contributes.workbenches[].id`. */
+  workbenchId: string;
+  /** `<pluginId>/<workbenchId>` — the switcher's resource string. */
+  ref: string;
+  /** Already resolved against the host locale. */
+  title: string;
+  /** Optional already-localized summary shown on the workbench hub card/detail. */
+  description?: string;
+  pluginName: string;
+  icon?: string;
+  order: number;
+  /** Relative path to a hosted HTML entry; absent for a host-native React workbench. */
+  entry?: string;
+  /** The plugin contributes mode lifecycle while the host owns the native UI. */
+  native?: boolean;
+  /** Id of a `contributes.sessionSources[]` this workbench's sessions hang under. */
+  sessionSource?: string;
+  /** Declared capability tags: orchestration / approval / im / knowledge ... */
+  capabilities: string[];
+  /** Optional default secondary route inside the workbench entry. */
+  defaultRoute?: string;
+  /**
+   * True when this workbench ships a whole front-end bundle and takes over the
+   * entire application surface, instead of filling the main area beside the
+   * host sidebar. The host answers the bundle's HTTP contract itself.
+   */
+  shell?: boolean;
+};
+
 /** A user-invoked text action available beside the Composer controls. */
 export type PluginComposerTransformMeta = {
   pluginId: string;
@@ -351,6 +387,12 @@ export type PluginSummary = {
   updatedAt?: string;
   marketplace?: PluginMarketplaceMeta;
   autoUpdate?: boolean;
+  /**
+   * The user marked this installed plugin as built-in: it stays installed and
+   * can be updated, but removal is refused and only disable is offered. A
+   * bundled plugin is already built-in and does not carry this flag.
+   */
+  localBuiltin?: boolean;
   updateAvailable?: PluginUpdateInfo;
   /**
    * Set when the catalog withdrew the exact version installed here. The host

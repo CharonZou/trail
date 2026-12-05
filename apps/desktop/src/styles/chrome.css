@@ -1730,3 +1730,474 @@
   border-radius: 0 var(--app-frame-radius) var(--app-frame-radius) 0;
   background: var(--ds-bg-dock);
 }
+
+.workbench-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.workbench-placeholder-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 420px;
+  text-align: center;
+  animation: workbench-placeholder-in var(--motion-duration-normal) var(--motion-ease-out);
+}
+
+.workbench-placeholder-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--ds-bg-active);
+}
+
+.workbench-placeholder-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-medium);
+  color: var(--ds-text-primary);
+}
+
+.workbench-placeholder-hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ds-text-muted);
+}
+
+@keyframes workbench-placeholder-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workbench-placeholder-inner {
+    animation: none;
+  }
+}
+
+.workbench-surface {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.workbench-surface-view {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+}
+
+.workbench-surface-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  padding: 24px;
+  font-size: var(--text-sm);
+  color: var(--ds-text-muted);
+  text-align: center;
+}
+
+/*
+ * Workbench takeover: when a plugin-contributed workbench owns the home
+ * surface, it replaces the host shell chrome. The host sidebar / rail, chat
+ * topbar and work panel step aside; the main pane stretches edge to edge so
+ * the workbench view can paint its own full-height navigation + body.
+ */
+.main-pane-takeover {
+  min-width: 0;
+}
+
+.main-pane-shell {
+  position: relative;
+}
+
+.takeover-topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--ds-tile-deep);
+}
+
+/*
+ * Shell mode: the workbench is a whole product, so it owns the full window.
+ * The host leaves one floating control instead of a reserved band — a pill in
+ * the top-left corner over the workbench's own chrome — and the view keeps the
+ * remaining height. The pill is the only way back to the mode hub.
+ */
+.main-pane-shell .takeover-topbar-floating {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 20;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.main-pane-shell .takeover-topbar-floating .takeover-back {
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--ds-surface-raised) 82%, transparent);
+  border: 1px solid var(--ds-tile-deep);
+  border-radius: var(--radius-full);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
+  opacity: 0.72;
+}
+
+.main-pane-shell .takeover-topbar-floating .takeover-back:hover {
+  opacity: 1;
+}
+
+.main-pane-shell .takeover-topbar-floating .takeover-topbar-drag {
+  display: none;
+}
+
+/* Orchestration keeps Trail navigation but uses the same neutral work surface
+ * as its native EvoFlow-derived pages, not the ambient home-page gradient. */
+.app-chat-shell .sidebar.is-orchestration-mode,
+.app-chat-shell .sidebar-rail.is-orchestration-mode {
+  background-color: var(--ds-surface-elevated);
+  background-image: none;
+}
+
+.main-pane-shell .workbench-surface {
+  position: absolute;
+  inset: 0;
+}
+
+.takeover-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ds-text-soft);
+  font: inherit;
+  font-size: var(--text-sm-plus);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.takeover-back:hover {
+  color: var(--ds-text-primary);
+  background: var(--ds-tile-hover);
+}
+
+.takeover-topbar-drag {
+  flex: 1;
+  height: 100%;
+  -webkit-app-region: drag;
+}
+
+/* Workbench hub: the host-side landing grid that lists every available surface. */
+.workbench-hub {
+  gap: 20px;
+  padding: 24px 28px 32px;
+  overflow-y: auto;
+}
+
+.workbench-hub-banner {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-xl);
+  background: var(--ds-tile-deep);
+  padding: 24px 28px;
+  gap: 24px;
+}
+
+.workbench-hub-banner-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.workbench-hub-banner-art {
+  flex: 0 0 auto;
+  width: 320px;
+  max-width: 38%;
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+}
+
+@media (max-width: 720px) {
+  .workbench-hub-banner-art {
+    display: none;
+  }
+}
+
+.workbench-hub-banner-title {
+  margin: 0 0 6px;
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-semibold, var(--font-weight-medium));
+  color: var(--ds-text-primary);
+}
+
+.workbench-hub-banner-subtitle {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ds-text-secondary);
+}
+
+.workbench-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.workbench-hub-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg-plus, var(--radius-lg));
+  background: var(--ds-tile);
+  color: var(--ds-text-primary);
+  text-align: left;
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    box-shadow var(--motion-duration-fast) var(--motion-ease-out),
+    transform var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.workbench-hub-card:hover {
+  background: var(--ds-tile-hover);
+  box-shadow: var(--ds-raised-shadow);
+}
+
+.workbench-hub-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.workbench-hub-card-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--ds-bg-active);
+  color: var(--ds-accent);
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-semibold, var(--font-weight-medium));
+}
+
+.workbench-hub-card-icon.has-art {
+  overflow: hidden;
+  background: transparent;
+}
+
+.workbench-hub-card-mark {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.workbench-hub-card-title {
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-medium);
+  color: var(--ds-text-primary);
+}
+
+.workbench-hub-card-desc {
+  font-size: var(--text-sm);
+  color: var(--ds-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.workbench-hub-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.workbench-hub-tag {
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--ds-tile-deep);
+  color: var(--ds-text-muted);
+  font-size: var(--text-xs);
+}
+
+.workbench-hub-card-action {
+  margin-top: auto;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--ds-accent);
+}
+
+.workbench-hub-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ds-backdrop, rgba(0, 0, 0, 0.4));
+  padding: 24px;
+  /* The #trail-overlays host is pointer-events:none; a non-.overlay child
+     must re-enable events itself, otherwise buttons and the scrim are dead. */
+  pointer-events: auto;
+}
+
+.workbench-hub-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(440px, 100%);
+  padding: 24px;
+  border-radius: var(--radius-xl);
+  background: var(--ds-raised);
+  box-shadow: var(--ds-raised-shadow);
+}
+
+.workbench-hub-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.workbench-hub-detail-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.workbench-hub-detail-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-medium);
+  color: var(--ds-text-primary);
+}
+
+.workbench-hub-detail-source {
+  font-size: var(--text-sm);
+  color: var(--ds-text-muted);
+}
+
+.workbench-hub-detail-description {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-prose);
+  color: var(--ds-text-secondary);
+}
+
+.workbench-hub-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.workbench-hub-detail-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.workbench-hub-detail-footer-actions {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.workbench-hub-detail-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.workbench-hub-detail-confirm-text {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.workbench-hub-uninstall.danger {
+  color: var(--ds-error);
+}
+
+.workbench-hub-uninstall.danger:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--ds-error) 12%, transparent);
+}
+
+/*
+ * Right-click on a mode card: a small host menu that can open the mode,
+ * inspect it, or take it away. It renders in the overlay host, so the scrim
+ * below it only exists to catch a click outside the menu.
+ */
+.workbench-hub-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: auto;
+}
+
+.workbench-hub-menu {
+  position: fixed;
+  z-index: 46;
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  padding: 4px;
+  border: 1px solid var(--ds-tile-deep);
+  border-radius: var(--radius-md);
+  background: var(--ds-raised);
+  box-shadow: var(--ds-raised-shadow);
+}
+
+.workbench-hub-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-2xs);
+  background: transparent;
+  color: var(--ds-text-primary);
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.workbench-hub-menu-item:hover {
+  background: var(--ds-tile-hover);
+}
+
+.workbench-hub-menu-item.danger {
+  color: var(--ds-error);
+}
+
+.workbench-hub-menu-item.danger:hover {
+  background: color-mix(in oklab, var(--ds-error) 12%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workbench-hub-card,
+  .workbench-hub-card:hover {
+    transition: none;
+  }
+}

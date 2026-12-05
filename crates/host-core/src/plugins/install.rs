@@ -130,6 +130,9 @@ impl PluginManager {
                             .and_then(|p| p.auto_update)
                             .unwrap_or(false),
                 ),
+                // An update replaces files, not the user's decisions: the
+                // built-in promise made for this install follows it.
+                local_builtin: existing.as_ref().and_then(|p| p.local_builtin),
                 update_available: None,
                 yanked: None,
                 ui: manifest.ui.clone(),

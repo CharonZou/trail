@@ -14,9 +14,9 @@ const globalStyles = await loadStyles();
 test("a collapsed shell keeps the left column as an icon rail", () => {
   // The expanded branch still owns the sidebar and its exit animation; only the
   // fully collapsed state swaps in the rail, so the wipe never animates two
-  // plates at once.
-  assert.match(appSource, /!sidebarCollapsed \|\| sidebarExiting \?/);
-  assert.match(appSource, /\) : \(\n\s*\/\* Collapsed: the icon rail[\s\S]*?<SidebarRail/);
+  // plates at once. A plugin workbench that takes over the shell hides both.
+  assert.match(appSource, /!takeOver && \(!sidebarCollapsed \|\| sidebarExiting\) \?/);
+  assert.match(appSource, /: !takeOver \? \(\n\s*\/\* Collapsed: the icon rail[\s\S]*?<SidebarRail/);
   assert.match(appSource, /<SidebarRail className=\{sidebarEntering \? "is-entering" : undefined\} \/>/);
 });
 
@@ -45,7 +45,7 @@ test("the rail marks the current page with the shared active tile", () => {
 });
 
 test("the rail carries the same destinations and footer cluster as the sidebar", () => {
-  for (const navId of ["home", "assets", "plugins", "knowledge", "apps"]) {
+  for (const navId of ["home", "workbenches", "assets", "plugins", "knowledge", "apps"]) {
     const target = navId === "home" ? "chat" : navId;
     assert.match(railSource, new RegExp(`item\\("${target}", "${navId}"`));
   }

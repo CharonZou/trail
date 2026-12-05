@@ -17,6 +17,7 @@ const overlaySources = [
   "../src/components/extensions/McpEditorSheet.tsx",
   "../src/features/plugins/PluginDialogs.tsx",
   "../src/features/plugins/PluginDetailSheet.tsx",
+  "../src/features/workbench/WorkbenchHubPage.tsx",
 ];
 
 test("route entrance does not leave a transform containing block", async () => {
@@ -61,6 +62,19 @@ test("settings overlays mount on a viewport-fixed host outside the app shell", a
   assert.match(
     pluginsCss,
     /#trail-overlays\s*>\s*\.plugins-sheet-layer\s*\{[^}]*pointer-events:\s*auto;/,
+  );
+
+  const chromeCss = await read("../src/styles/chrome.css");
+  assert.match(
+    chromeCss,
+    /\.workbench-hub-backdrop\s*\{[^}]*pointer-events:\s*auto;/,
+  );
+  const hubBlock = chromeCss.match(/\.workbench-hub-backdrop\s*\{[^}]*\}/);
+  assert.ok(hubBlock, "missing workbench-hub-backdrop rule");
+  const hubZ = Number(hubBlock[0].match(/z-index:\s*(\d+)/)[1]);
+  assert.ok(
+    hubZ <= 40,
+    `workbench-hub-backdrop must sit on z-dialog (40), not ${hubZ}`,
   );
 
   const ui = await read("../src/components/ui.tsx");

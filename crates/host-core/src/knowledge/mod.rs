@@ -8,6 +8,7 @@
 pub mod chunk;
 pub mod embed;
 pub mod extract;
+mod insights;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -128,6 +129,12 @@ pub struct KnowledgeDocument {
     pub error_code: Option<String>,
     pub error_message: Option<String>,
     pub chunk_count: i64,
+    /// `ready` once the extracted body is stored; `legacy` rows are backfilled on
+    /// first read (schema v30); `failed` when extraction produced nothing.
+    pub content_state: String,
+    /// `markdown | text | pdf-text | office-text` — drives reader affordances.
+    pub content_kind: String,
+    pub char_count: i64,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -202,6 +209,14 @@ pub async fn handle(
             let st = state.lock().await;
             documents::get_document(&st.db, params)
         }
+        "knowledge.getDocumentContent" => {
+            let st = state.lock().await;
+            documents::get_document_content(&st.db, params)
+        }
+        "knowledge.saveDocumentContent" => {
+            let st = state.lock().await;
+            documents::save_document_content(&st.db, params)
+        }
         "knowledge.importFiles" => {
             let st = state.lock().await;
             documents::import_files(&st.db, params)
@@ -215,6 +230,24 @@ pub async fn handle(
             documents::delete_document(&st.db, params)
         }
         "knowledge.search" => retrieval::search(state, params).await,
+        "knowledge.wiki" => {
+            let st = state.lock().await;
+            insights::wiki(&st.db, params)
+        }
+        "knowledge.graph" => {
+            let st = state.lock().await;
+            insights::graph(&st.db, params)
+        }
+        // The answer itself is produced by the desktop model call, so the host
+        // only records that the question was asked; the rail reads this trail.
+        "knowledge.recordAsk" => {
+            let library_id = library_id_param(params)?;
+            let question = require_str(params, "question")?;
+            let st = state.lock().await;
+            get_library_row(&st.db, &library_id)?;
+            record_activity(&st.db, "ask", Some(&library_id), None, question);
+            Ok(json!({ "recorded": true }))
+        }
         "knowledge.indexLibrary" => index_library(state, params).await,
         "knowledge.listActivities" => {
             let st = state.lock().await;

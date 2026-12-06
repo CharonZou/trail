@@ -74,7 +74,7 @@ type PluginWorkbenchContrib = {
 - 工作台与插件生命周期一致: 启用插件 → 注册工作台；卸载 → 入口与会话来源一并回收。
 - 该契约是对现有插件清单的扩展，**落地前需新增 ADR** 记录工作台贡献模型、权限边界与向下兼容。
 
-> **已落地（P0 出口 + 主视图挂载链路）**：`contributes.workbenches` 的 SDK 类型与清单校验；shared `PluginWorkbenchMeta` 与 `pluginWorkbenches` IPC 通道；宿主 main 按权限/项目激活/入口存在性收集工作台；renderer store 拉取并合并「内置普通工作台 + 插件工作台」，侧栏动态枚举、切换状态持久化，插件卸载后选中项回退默认。新增 `pluginWorkbenchOpen` 通道与 `WorkbenchSurface` 主区挂载组件，复用现有 `PluginViewHost` 整页 `WebContentsView`，bounds / 显隐 / 插件重载重开与既有视图一致；选中插件工作台后由 surface 打开隔离页面，打开失败进入空态。内置演示插件 `pi.workbench-demo`（`resources/plugins/pi.workbench-demo/`，静态 HTML 入口）已就位，用于本地跑通「侧栏枚举 → 选中挂载 → 切回普通台」链路；它是后续编排工作台插件的占位骨架。演示页内导航已按 §3.4 分区搭好占位（指挥台 / 任务中心 / 工作流 / 员工岗位 / 部门 / 知识库 / 自动化规则 / IM 渠道 / 治理审批），首屏落在 `defaultRoute` 声明的 `console`，各分区为空态，内容待 P1 移植。
+> **已落地（P0 出口 + 主视图挂载链路）**：`contributes.workbenches` 的 SDK 类型与清单校验；shared `PluginWorkbenchMeta` 与 `pluginWorkbenches` IPC 通道；宿主 main 按权限/项目激活/入口存在性收集工作台；renderer store 拉取并合并「内置普通工作台 + 插件工作台」，侧栏动态枚举、切换状态持久化，插件卸载后选中项回退默认。新增 `pluginWorkbenchOpen` 通道与 `WorkbenchSurface` 主区挂载组件，复用现有 `PluginViewHost` 整页 `WebContentsView`，bounds / 显隐 / 插件重载重开与既有视图一致；选中插件工作台后由 surface 打开隔离页面，打开失败进入空态。内置演示插件 `pi.workbench-demo` 已移入 `apps/desktop/test/fixtures/plugins/workbench-demo/`，仅作桥接契约的测试夹具，不再随安装包发布；1.0.6 起编排模式由 Trail 原生页面承担。演示页内导航已按 §3.4 分区搭好占位（指挥台 / 任务中心 / 工作流 / 员工岗位 / 部门 / 知识库 / 自动化规则 / IM 渠道 / 治理审批），首屏落在 `defaultRoute` 声明的 `console`，各分区为空态，内容待 P1 移植。
 >
 > **已落地（契约扩展字段）**：`sessionSource`（绑定 `contributes.sessionSources[]` 已声明 id，SDK 校验存在性与格式）、`capabilities`（非空字符串数组）、`defaultRoute`（非空字符串）已进 SDK 类型与校验、`PluginWorkbenchMeta`、main 收集透传链路与 renderer 注册表条目，并配单测；演示插件 manifest 已声明一个编排会话来源并在工作台上绑定。
 >
@@ -84,7 +84,7 @@ type PluginWorkbenchContrib = {
 >
 > **待后续阶段**：工作台内部二级路由与开机动画；编排域 RPC CRUD 与 P1 分区内容；整页视图与主区 topbar / 横幅 / 右侧面板的层级与显隐协调（需在真实 Electron 运行时验证）。
 >
-> **实机复核（boot 探针）**：冷启动探针经 `pluginWorkbenches` 通道回读清单，已确认内置演示编排工作台被宿主收集并返回 `pi.workbench-demo/orchestration`；探针新增 `workbenches` 结构校验。整页 WebContentsView 的挂载、bounds 与层级显隐尚未在 GUI 点选验证。
+> **实机复核（boot 探针）**：冷启动探针经 `pluginWorkbenches` 通道回读清单，已确认内置演示编排工作台被宿主收集并返回 `pi.workbench-demo/orchestration`（该夹具现已移出发布包）；探针新增 `workbenches` 结构校验。整页 WebContentsView 的挂载、bounds 与层级显隐尚未在 GUI 点选验证。
 
 ### 3.2 代码划分
 
@@ -419,7 +419,7 @@ GitHub 仓库（已建：CharonZou/trail-orchestration-workbench，私有）
 
 > 下列按最小可逆、供应链安全优先的原则先行定口径；每条都可在不破坏已落地契约的前提下回退或收窄。
 
-1. **编排插件仓库与首发**：独立仓库 `CharonZou/trail-orchestration-workbench`（已建，**私有**，默认分支 `main`）。P0 阶段随基础包内置占位演示插件（`pi.workbench-demo`）跑通侧栏枚举与整页挂载；首个 Release `v0.1.0-demo` 已上传 `.piplug` 资产，下载后 SHA-256 / 尺寸与 `catalog.json` 条目核对一致。真实编排插件后续经市场下载，不在基础包内携带完整 EvoFlow 界面；仓库稳定后再评估转 public。
+1. **编排插件仓库与首发**：独立仓库 `CharonZou/trail-orchestration-workbench`（已建，**私有**，默认分支 `main`）。P0 阶段曾随基础包内置占位演示插件（`pi.workbench-demo`）跑通侧栏枚举与整页挂载，该插件已在 1.0.6 移入测试夹具；首个 Release `v0.1.0-demo` 已上传 `.piplug` 资产，下载后 SHA-256 / 尺寸与 `catalog.json` 条目核对一致。真实编排插件后续经市场下载，不在基础包内携带完整 EvoFlow 界面；仓库稳定后再评估转 public。
 2. **IM 渠道首发顺序**：飞书优先，先跑通渠道抽象、会话绑定与消息收发；其余渠道排入 P2，不与首发同批。
 3. **知识库与检索**：复用 Trail 现有知识库条目、记忆与检索能力，插件内不新建独立向量库或代码索引；编排岗位按既有挂载方式引用现有知识条目。
 4. **对外命名与归属**：产品对外名用「智能体编排工作台」，不沿用 EvoFlow 品牌名；派生实现保留 EvoFlow 的版权 / NOTICE 归属标注（PolyForm Noncommercial 1.0.0），商用授权另行书面处理。

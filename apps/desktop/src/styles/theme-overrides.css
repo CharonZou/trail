@@ -167,6 +167,53 @@
   background: var(--ds-accent);
 }
 
+/* Signed-in GitHub identity shown at the bottom of the sidebar. */
+.footer-account {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  padding: 4px 8px 4px 4px;
+  color: var(--ds-text-muted);
+  cursor: pointer;
+}
+
+.footer-account:hover {
+  background: var(--ds-bg-hover);
+  color: var(--ds-text-secondary);
+}
+
+.footer-account-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.footer-account-avatar img {
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
+}
+
+.footer-account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  max-width: 96px;
+}
+
 .footer-actions {
   display: flex;
   align-items: center;

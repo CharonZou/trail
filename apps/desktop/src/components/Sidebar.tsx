@@ -1,4 +1,4 @@
-import { IconClock } from "./icons";
+import { IconClock, IconUser } from "./icons";
 import { RemoteProjectGroups } from "./remote/RemoteProjectGroups";
 import { groupRemoteProjectSessions } from "../lib/remote-project-catalog";
 import { isRemoteSession, sessionAllows } from "../lib/remote-session-safety";
@@ -68,7 +68,7 @@ import {
   ProjectRunRail,
 } from "./ProjectRunIndicator";
 import { ErrorCodes, formatSessionLink } from "@trail/shared";
-import type { SessionSummary } from "@trail/shared";
+import type { GitHubAccountSettings, SessionSummary } from "@trail/shared";
 import type {
   ProjectMeta,
   ProjectSort,
@@ -257,6 +257,25 @@ function compareOptionalDate(
   if (a === null) return 1;
   if (b === null) return -1;
   return descending ? b - a : a - b;
+}
+
+function FooterAccountAvatar({ account }: { account?: GitHubAccountSettings }) {
+  const [error, setError] = useState(false);
+  const connected = account?.connected === true;
+  const name = account?.name?.trim() || account?.login?.trim() || "";
+  const initial = (name[0] || "?").toUpperCase();
+  const src = connected && account?.avatarUrl && !error ? account.avatarUrl : null;
+  return (
+    <span className="footer-account-avatar" aria-hidden="true">
+      {src ? (
+        <img src={src} alt="" onError={() => setError(true)} />
+      ) : connected ? (
+        initial
+      ) : (
+        <IconUser size={14} />
+      )}
+    </span>
+  );
 }
 
 export function Sidebar({
@@ -2893,6 +2912,19 @@ export function Sidebar({
         ) : null}
 
         <div className="sidebar-footer no-drag">
+          <button
+            type="button"
+            className="footer-account"
+            title={t("settings.extra.githubAccount")}
+            onClick={() => setSettingsTab("accessControl")}
+          >
+            <FooterAccountAvatar account={settings?.githubAccount} />
+            {settings?.githubAccount?.connected ? (
+              <span className="footer-account-name">
+                {settings.githubAccount.name?.trim() || settings.githubAccount.login || ""}
+              </span>
+            ) : null}
+          </button>
           <div className="footer-actions">
             <TooltipButton
               type="button"

@@ -233,6 +233,7 @@ export const IconDatabase = icon(Database);
 export const IconCheck = icon(Check);
 export const IconBell = icon(Bell);
 export const IconBot = icon(Bot);
+export const IconWebhook = icon(Webhook);
 export const IconZap = icon(Zap);
 export const IconCheckCheck = icon(CheckCheck);
 export const IconShield = icon(Shield);

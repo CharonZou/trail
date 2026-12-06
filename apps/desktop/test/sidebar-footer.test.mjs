@@ -17,14 +17,18 @@ const enLocale = await readFile(
   "utf8",
 );
 
-test("the sidebar footer is an action bar, not a fabricated identity", () => {
-  // The app has no accounts; an avatar with a name implied one that never existed.
+test("the sidebar footer shows only the real GitHub account, no fabricated profile menu", () => {
+  // The footer has no local profile menu. The account chip renders its name only
+  // when a GitHub account is actually connected; otherwise it is an icon placeholder.
   assert.doesNotMatch(sidebarSource, /footer-profile/);
   assert.doesNotMatch(sidebarSource, /profile-menu/);
   assert.doesNotMatch(sidebarSource, /sidebar-profile-menu/);
-  assert.doesNotMatch(sidebarSource, /IconUser/);
   assert.doesNotMatch(globalStyles, /\.footer-profile/);
   assert.doesNotMatch(globalStyles, /\.profile-menu/);
+  const accountBlock =
+    sidebarSource.match(/<button[\s\S]*?footer-account[\s\S]*?<\/button>/)?.[0] ?? "";
+  assert.match(accountBlock, /footer-account/);
+  assert.match(accountBlock, /settings\?\.githubAccount\?\.connected/);
   for (const locale of [zhLocale, enLocale]) {
     assert.doesNotMatch(locale, /localProfile:/);
     assert.doesNotMatch(locale, /openProfileMenu:/);

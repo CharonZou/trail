@@ -1,5 +1,7 @@
-import { Button, cx } from "../../components/ui";
-import { IconCheck, IconSearch, IconShield } from "../../components/icons";
+import { useState } from "react";
+import type { MarketPluginSummary } from "@trail/shared";
+import { Button, cx, portalOverlay } from "../../components/ui";
+import { IconCheck, IconSearch, IconShield, IconX } from "../../components/icons";
 import { PermissionChips, RatingChip } from "./presentation";
 import { ReviewTicker } from "./ReviewTicker";
 import {
@@ -32,6 +34,15 @@ export function MarketplacePanel({
   reviewSummaries,
   reviewTickers,
 }: PluginsPageModel) {
+  const [intro, setIntro] = useState<MarketPluginSummary | null>(null);
+
+  const openIntro = (item: MarketPluginSummary) => setIntro(item);
+  const closeIntro = () => setIntro(null);
+  const enterIntro = (id: string) => {
+    closeIntro();
+    enterBuiltinMode(id);
+  };
+
   return (
           <div
             id="plugins-panel-market"
@@ -128,7 +139,7 @@ export function MarketplacePanel({
                             : t("plugins.viewDetailsOf", { name: item.name })
                         }
                         onClick={() =>
-                          builtin ? enterBuiltinMode(item.id) : void openDetail(item.id)
+                          builtin ? openIntro(item) : void openDetail(item.id)
                         }
                       >
                         <span className="plugins-card-head">
@@ -199,7 +210,7 @@ export function MarketplacePanel({
                             variant="secondary"
                             size="sm"
                             disabled={isPluginBusy(item.id)}
-                            onClick={() => enterBuiltinMode(item.id)}
+                            onClick={() => openIntro(item)}
                           >
                             {t("plugins.enterModeLabel")}
                           </Button>
@@ -208,7 +219,7 @@ export function MarketplacePanel({
                             variant="primary"
                             size="sm"
                             disabled={isPluginBusy(item.id)}
-                            onClick={() => enterBuiltinMode(item.id)}
+                            onClick={() => openIntro(item)}
                           >
                             {isPluginBusy(item.id)
                               ? t("plugins.enablingMode")
@@ -255,6 +266,114 @@ export function MarketplacePanel({
                 })}
               </div>
             )}
-          </div>
+          {intro
+            ? portalOverlay(
+                <div className="plugins-sheet-layer">
+                  <button
+                    type="button"
+                    className="plugins-sheet-scrim"
+                    aria-label={t("plugins.closeDetail")}
+                    onClick={closeIntro}
+                  />
+                  <aside
+                    className="plugins-sheet"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={intro.name}
+                  >
+                    <header className="plugins-sheet-head">
+                      <PluginMark
+                        className="plugins-card-glyph is-large"
+                        id={intro.id}
+                        name={intro.name}
+                        categories={intro.categories}
+                      />
+                      <div className="plugins-sheet-ident">
+                        <h2 className="plugins-sheet-title">
+                          {intro.name}
+                          <span className="plugins-card-badge">
+                            {t("plugins.builtinMode")}
+                          </span>
+                        </h2>
+                        <div className="plugins-sheet-meta">
+                          <span className="plugins-row-id">{intro.id}</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="plugins-icon-btn"
+                        aria-label={t("plugins.closeDetail")}
+                        onClick={closeIntro}
+                      >
+                        <IconX size={15} />
+                      </button>
+                    </header>
+
+                    <div className="plugins-sheet-body">
+                      <p className="plugins-intro-desc">
+                        {intro.description ||
+                          t("orchestration.board.introDesc", {
+                            defaultValue:
+                              "一个对话框指挥所有系统：你说需求，AI 拆解任务、派发模块、汇总结果。",
+                          })}
+                      </p>
+                      <ul className="plugins-intro-grid">
+                        {[
+                          {
+                            label: t("orchestration.board.console", { defaultValue: "对话指挥台" }),
+                            desc: t("orchestration.board.introConsole", { defaultValue: "一句话拆解、派发、汇报，不用挨个打开工具" }),
+                          },
+                          {
+                            label: t("orchestration.nav.tasks", { defaultValue: "任务中心" }),
+                            desc: t("orchestration.board.introTasks", { defaultValue: "待办 / 进行中 / 已完成，进度实时可查" }),
+                          },
+                          {
+                            label: t("orchestration.nav.workflows", { defaultValue: "工作流" }),
+                            desc: t("orchestration.board.introFlow", { defaultValue: "重复工作画成流程图，一次搭建后自动运行" }),
+                          },
+                          {
+                            label: t("orchestration.board.agents", { defaultValue: "智能体员工" }),
+                            desc: t("orchestration.board.introAgents", { defaultValue: "写手、分析师、助理各司其职，像同事一样接活" }),
+                          },
+                          {
+                            label: t("knowledge.title", { defaultValue: "知识库" }),
+                            desc: t("orchestration.board.introKnowledge", { defaultValue: "团队资料统一沉淀，回答有据可查" }),
+                          },
+                          {
+                            label: t("orchestration.nav.automation", { defaultValue: "自动化" }),
+                            desc: t("orchestration.board.introAuto", { defaultValue: "定时任务自动触发，不盯屏幕事情也在推进" }),
+                          },
+                          {
+                            label: t("orchestration.board.plugins", { defaultValue: "扩展应用" }),
+                            desc: t("orchestration.board.introPlugins", { defaultValue: "接入自定义工作台、Agent 与 AI 应用，能力持续生长" }),
+                          },
+                        ].map((item) => (
+                          <li key={item.label} className="plugins-intro-item">
+                            <strong>{item.label}</strong>
+                            <span>{item.desc}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <footer className="plugins-sheet-cta">
+                      <Button variant="secondary" onClick={closeIntro}>
+                        {t("orchestration.board.introLater", { defaultValue: "稍后再说" })}
+                      </Button>
+                      <Button
+                        variant="primary"
+                        disabled={isPluginBusy(intro.id)}
+                        onClick={() => enterIntro(intro.id)}
+                      >
+                        {isPluginBusy(intro.id)
+                          ? t("plugins.enablingMode")
+                          : t("plugins.enterModeLabel")}
+                      </Button>
+                    </footer>
+                  </aside>
+                </div>,
+              )
+            : null}
+        </div>
 );
 }

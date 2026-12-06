@@ -227,6 +227,14 @@ import {
 } from "@trail/shared";
 
 export type ImportSource = "claude-code" | "opencode" | "codex" | "pi";
+
+/** Non-secret GitHub identity returned after a token is verified against the API. */
+export type GithubAccountProfile = {
+  id: number;
+  login: string;
+  name: string;
+  avatarUrl: string;
+};
 // One definition, owned by the shared package (the host and sidecar use the
 // same shape); re-exported so existing renderer imports keep working.
 import type {
@@ -844,6 +852,11 @@ export const api = {
     orchestrationInvoke<{ ok: boolean; deleted: number }>("orchestration.deleteTask", { id }),
   orchestrationTaskSession: (taskId: string) =>
     orchestrationInvoke<{ sessionId: string | null }>("orchestration.getTaskSession", { taskId }),
+  orchestrationBindTaskSession: (taskId: string, sessionId: string, roleCode = "") =>
+    orchestrationInvoke<{ taskId: string; sessionId: string }>(
+      "orchestration.bindTaskSession",
+      { taskId, sessionId, roleCode },
+    ),
   orchestrationListApprovals: () =>
     orchestrationInvoke<{ approvals: OrchestrationApproval[] }>("orchestration.listApprovals"),
   orchestrationDecideApproval: (id: string, decision: "approved" | "rejected", comment = "") =>
@@ -878,7 +891,22 @@ export const api = {
   orchestrationListWorkflowRuns: () =>
     orchestrationInvoke<{ runs: OrchestrationWorkflowRun[] }>("orchestration.listWorkflowRuns"),
   orchestrationTriggerWorkflow: (id: string) =>
-    orchestrationInvoke<{ run: OrchestrationWorkflowRun }>("orchestration.triggerWorkflow", { id }),
+    orchestrationInvoke<{ run: OrchestrationWorkflowRun; tasks: OrchestrationTask[] }>(
+      "orchestration.triggerWorkflow",
+      { workflowId: id },
+    ),
+  orchestrationFinishWorkflowRun: (
+    runId: string,
+    status: "pending" | "running" | "completed" | "failed",
+    resultJson?: unknown,
+    errorMessage = "",
+  ) =>
+    orchestrationInvoke<{ run: OrchestrationWorkflowRun }>("orchestration.finishWorkflowRun", {
+      runId,
+      status,
+      resultJson,
+      errorMessage,
+    }),
   orchestrationListAutomations: () =>
     orchestrationInvoke<{ automations: OrchestrationAutomation[] }>(
       "orchestration.listAutomations",
@@ -900,7 +928,7 @@ export const api = {
   orchestrationTriggerAutomation: (id: string) =>
     orchestrationInvoke<{ run: OrchestrationAutomationRun }>(
       "orchestration.triggerAutomation",
-      { id },
+      { automationId: id },
     ),
   orchestrationListChannels: () =>
     orchestrationInvoke<{ channels: OrchestrationChannel[] }>("orchestration.listChannels"),
@@ -1136,6 +1164,11 @@ export const api = {
   deleteJevApiKey: () => invoke<void>(IPC.invoke.secretsDelete, JEV_API_KEY_SECRET_REF),
   hasJevApiKey: () =>
     invoke<{ has: boolean }>(IPC.invoke.secretsHas, JEV_API_KEY_SECRET_REF).then((result) => result.has),
+  /** Verify a GitHub token against the API and store it in Host secure storage. */
+  githubVerifyToken: (token: string) =>
+    invoke<GithubAccountProfile>(IPC.invoke.githubVerifyToken, token),
+  /** Remove the stored GitHub token; the renderer clears the cached profile. */
+  githubDisconnect: () => invoke<void>(IPC.invoke.githubDisconnect),
   /**
    * Ask TypeSafe whether this key works, without storing anything. Jev keeps
    * a key only after this answered it; the check text is TypeSafe's own.

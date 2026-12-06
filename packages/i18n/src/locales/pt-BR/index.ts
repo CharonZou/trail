@@ -1079,6 +1079,9 @@ export const ptBR = {
       info: "Sobre",
       voice: "Voz"
     },
+    extra: {
+      ...en.settings.extra,
+    },
     general: "Geral",
     ai: "IA",
     shortcuts: "Atalhos",

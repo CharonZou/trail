@@ -18,6 +18,16 @@ export type SettingsTabId =
   | "sync"
   | "remoteHosts"
   | "voice"
+  | "webSearch"
+  | "imChannels"
+  | "security"
+  | "webuiRemote"
+  | "sso"
+  | "accessControl"
+  | "usageStats"
+  | "resources"
+  | "codeIndex"
+  | "market"
   | "about";
 
 export type SettingsNavGroupId =
@@ -322,6 +332,137 @@ export const SETTINGS_NAV: SettingsNavEntry[] = [
       "settings.remoteHosts.statusOnline",
       "settings.remoteHosts.statusOffline",
       "settings.remoteHosts.experimental",
+    ],
+  },
+  {
+    id: "webSearch",
+    labelKey: "settings.extra.items.webSearch",
+    titleKey: "settings.extra.webSearch",
+    group: "preferences",
+    keywordKeys: [
+      "settings.extra.webSearch",
+      "settings.extra.webSearchEnable",
+      "settings.extra.webSearchEngine",
+      "settings.extra.webSearchApiKey",
+      "settings.extra.webSearchMaxResults",
+      "settings.extra.webSearchSafeSearch",
+    ],
+  },
+  {
+    id: "imChannels",
+    labelKey: "settings.extra.items.imChannels",
+    titleKey: "settings.extra.imChannels",
+    group: "system",
+    keywordKeys: [
+      "settings.extra.imChannels",
+      "settings.extra.imChannelsEnable",
+      "settings.extra.imChannelKind",
+      "settings.extra.imChannelWebhook",
+      "settings.extra.imChannelToken",
+    ],
+  },
+  {
+    id: "security",
+    labelKey: "settings.extra.items.security",
+    titleKey: "settings.extra.security",
+    group: "system",
+    keywordKeys: [
+      "settings.extra.security",
+      "settings.extra.securityConfirmDestructive",
+      "settings.extra.securityRedactSecrets",
+      "settings.extra.securityAllowUntrusted",
+      "settings.extra.securityAuditLog",
+    ],
+  },
+  {
+    id: "webuiRemote",
+    labelKey: "settings.extra.items.webuiRemote",
+    titleKey: "settings.extra.webuiRemote",
+    group: "system",
+    keywordKeys: [
+      "settings.extra.webuiRemote",
+      "settings.extra.webuiRemoteEnable",
+      "settings.extra.webuiRemoteAccess",
+      "settings.extra.webuiRemoteCredentials",
+      "settings.extra.webuiRemoteQr",
+    ],
+  },
+  {
+    id: "sso",
+    labelKey: "settings.extra.items.sso",
+    titleKey: "settings.extra.sso",
+    group: "system",
+    keywordKeys: [
+      "settings.extra.sso",
+      "settings.extra.ssoEnable",
+      "settings.extra.ssoProvider",
+      "settings.extra.ssoEndpoint",
+      "settings.extra.ssoClientId",
+      "settings.extra.ssoClientSecret",
+      "settings.extra.ssoAutoProvision",
+    ],
+  },
+  {
+    id: "accessControl",
+    labelKey: "settings.extra.items.accessControl",
+    titleKey: "settings.extra.githubAccount",
+    group: "system",
+    keywordKeys: [
+      "settings.extra.githubAccount",
+      "settings.extra.githubLogin",
+      "settings.extra.githubConnected",
+      "settings.extra.accessControl",
+      "settings.extra.accessControlDefaultRole",
+      "settings.extra.accessControlRequireApproval",
+    ],
+  },
+  {
+    id: "usageStats",
+    labelKey: "settings.extra.items.usageStats",
+    titleKey: "settings.extra.usageStats",
+    group: "workspace",
+    keywordKeys: [
+      "settings.extra.usageStats",
+      "settings.extra.usageStatsSessions",
+      "settings.extra.usageStatsTokens",
+      "settings.extra.usageStatsTime",
+    ],
+  },
+  {
+    id: "resources",
+    labelKey: "settings.extra.items.resources",
+    titleKey: "settings.extra.resources",
+    group: "workspace",
+    keywordKeys: [
+      "settings.extra.resources",
+      "settings.extra.resourcesLibraryPath",
+      "settings.extra.resourcesWatchProjects",
+    ],
+  },
+  {
+    id: "codeIndex",
+    labelKey: "settings.extra.items.codeIndex",
+    titleKey: "settings.extra.codeIndex",
+    group: "workspace",
+    keywordKeys: [
+      "settings.extra.codeIndex",
+      "settings.extra.codeIndexEnable",
+      "settings.extra.codeIndexAutoIndex",
+      "settings.extra.codeIndexIncludeGlobs",
+      "settings.extra.codeIndexExcludeGlobs",
+      "settings.extra.codeIndexFileExtensions",
+      "settings.extra.codeIndexExcludeDeps",
+    ],
+  },
+  {
+    id: "market",
+    labelKey: "settings.extra.items.market",
+    titleKey: "settings.extra.market",
+    group: "workspace",
+    keywordKeys: [
+      "settings.extra.market",
+      "settings.extra.marketAutoRefresh",
+      "settings.extra.marketOpen",
     ],
   },
   {

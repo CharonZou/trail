@@ -328,14 +328,70 @@ pub fn trigger(db: &Database, params: &Value) -> Result<Value, OrchestrationErro
         }),
     )?;
 
-    let task = super::tasks::create(
-        db,
-        &json!({
-            "title": workflow.name,
-            "description": workflow.description,
-            "source": "workflow",
-            "riskLevel": "low",
-        }),
+    let nodes = match workflow.nodes_json.as_array() {
+        Some(items) => items.clone(),
+        None => Vec::new(),
+    };
+
+    // Derive one execution task per declared node. When the workflow has no
+    // graph yet, fall back to a single summary task so the trigger still
+    // produces an actionable entry in the task center.
+    let derived: Vec<Value> = if nodes.is_empty() {
+        let task = super::tasks::create(
+            db,
+            &json!({
+                "title": workflow.name,
+                "description": workflow.description,
+                "source": "workflow",
+                "riskLevel": "low",
+            }),
+        )?;
+        vec![task["task"].clone()]
+    } else {
+        nodes
+            .iter()
+            .enumerate()
+            .map(|(index, node)| {
+                let label = node_label(node, index);
+                let prompt = node_prompt(node).unwrap_or_else(|| workflow.description.clone());
+                let role_code = node
+                    .get("roleCode")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string();
+                super::tasks::create(
+                    db,
+                    &json!({
+                        "title": format!("{} · {}", workflow.name, label),
+                        "description": prompt,
+                        "roleCode": role_code,
+                        "source": "workflow",
+                        "riskLevel": "low",
+                    }),
+                )
+                .map(|created| created["task"].clone())
+            })
+            .collect::<Result<Vec<_>, _>>()?
+    };
+
+    let task_ids: Vec<Value> = derived
+        .iter()
+        .filter_map(|task| task.get("id").cloned())
+        .collect();
+
+    // Record the derived task roster on the run so the workbench can reconcile
+    // run progress against the underlying tasks.
+    let run_id = run["run"]["id"].as_str().unwrap_or_default().to_string();
+    let result_text = serde_json::to_string(&json!({
+        "source": trigger_source,
+        "payload": payload,
+        "nodeCount": nodes.len(),
+        "taskIds": task_ids,
+    }))
+    .map_err(|e| OrchestrationError::internal(e.to_string()))?;
+    db.conn().execute(
+        "UPDATE orchestration_workflow_runs SET result_json = ?2 WHERE id = ?1",
+        params![run_id, result_text],
     )?;
 
     audit_event(
@@ -345,9 +401,95 @@ pub fn trigger(db: &Database, params: &Value) -> Result<Value, OrchestrationErro
             "workflowId": workflow_id,
             "triggerSource": trigger_source,
             "runId": run["run"]["id"],
-            "taskId": task["task"]["id"],
+            "taskIds": task_ids,
         }),
     );
 
-    Ok(json!({ "run": run["run"], "task": task["task"] }))
+    let first_task = derived.first().cloned().unwrap_or(Value::Null);
+    Ok(json!({ "run": run["run"], "task": first_task, "tasks": derived }))
+}
+
+fn node_label(node: &Value, index: usize) -> String {
+    if let Some(label) = node.as_str() {
+        return label.trim().to_string();
+    }
+    if let Some(obj) = node.as_object() {
+        for key in ["label", "name", "title", "type"] {
+            if let Some(value) = obj.get(key).and_then(Value::as_str) {
+                let trimmed = value.trim();
+                if !trimmed.is_empty() {
+                    return trimmed.to_string();
+                }
+            }
+        }
+    }
+    format!("Step {}", index + 1)
+}
+
+/// Reconcile a workflow run to a terminal (or still-active) state after the
+/// derived tasks settle. The host scheduler / session lifecycle hook calls
+/// this with the aggregated outcome; the run itself does not self-execute.
+pub fn finish_run(db: &Database, params: &Value) -> Result<Value, OrchestrationError> {
+    let run_id = require_str(params, "runId")?.to_string();
+    let status = validate_enum(
+        params
+            .get("status")
+            .and_then(Value::as_str)
+            .unwrap_or("running"),
+        &ALLOWED_RUN_STATUS,
+        "status",
+    )?;
+    let result_json = params
+        .get("resultJson")
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let result_text = serde_json::to_string(&result_json)
+        .map_err(|e| OrchestrationError::internal(e.to_string()))?;
+    let error_raw = optional_str(params, "errorMessage").unwrap_or_default();
+    let error_message = clamp_text(&error_raw, MAX_DESCRIPTION_CHARS, "errorMessage")?;
+
+    let terminal = matches!(status.as_str(), "completed" | "failed");
+    let finished_at = if terminal { Some(now()) } else { None };
+
+    let affected = db.conn().execute(
+        "UPDATE orchestration_workflow_runs SET
+            status = ?2,
+            finished_at = ?3,
+            result_json = ?4,
+            error_message = ?5
+         WHERE id = ?1",
+        params![run_id, status, finished_at, result_text, error_message],
+    )?;
+    if affected == 0 {
+        return Err(OrchestrationError::not_found("workflow run not found"));
+    }
+
+    audit_event(
+        db,
+        "orchestration_workflow_run_finished",
+        json!({ "runId": run_id, "status": status }),
+    );
+
+    let run = db
+        .conn()
+        .prepare_cached(&format!(
+            "SELECT {RUN_COLS} FROM orchestration_workflow_runs WHERE id = ?1"
+        ))?
+        .query_row(params![run_id], row_to_run)
+        .optional()?
+        .ok_or_else(|| OrchestrationError::not_found("workflow run not found"))?;
+    Ok(json!({ "run": run }))
+}
+
+fn node_prompt(node: &Value) -> Option<String> {
+    let obj = node.as_object()?;
+    for key in ["prompt", "description", "instruction", "text"] {
+        if let Some(value) = obj.get(key).and_then(Value::as_str) {
+            let trimmed = value.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
+            }
+        }
+    }
+    None
 }

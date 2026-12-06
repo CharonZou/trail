@@ -1093,6 +1093,9 @@ sklm: {
       "info": "Información",
       "voice": "Voz"
     },
+    extra: {
+      ...en.settings.extra,
+    },
     "configSync": {
       title: "Cloud sync",
       experimental: "Experimental",

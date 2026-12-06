@@ -78,9 +78,9 @@ const WorkbenchHubPage = lazy(() =>
     default: module.WorkbenchHubPage,
   })),
 );
-const OrchestrationDashboardPage = lazy(() =>
-  import("../orchestration/OrchestrationDashboardPage").then((module) => ({
-    default: module.OrchestrationDashboardPage,
+const OrchestrationCommandBoard = lazy(() =>
+  import("../orchestration/OrchestrationCommandBoard").then((module) => ({
+    default: module.OrchestrationCommandBoard,
   })),
 );
 const OrchestrationTasksPage = lazy(() =>
@@ -103,6 +103,7 @@ const OrchestrationAutomationPage = lazy(() =>
     default: module.OrchestrationAutomationPage,
   })),
 );
+import { OrchestrationCompanionFab } from "../orchestration/OrchestrationCompanionFab";
 const loadChatSurface = () => import("../../components/ChatSurface");
 const ChatSurface = lazy(() =>
   loadChatSurface().then((module) => ({
@@ -433,7 +434,7 @@ export function AppShell() {
                     </div>
                   ) : page === "orchestration" && isOrchestrationMode ? (
                     <div className="route-surface route-page">
-                      <OrchestrationDashboardPage />
+                      <OrchestrationCommandBoard />
                     </div>
                   ) : page === "tasks" && isOrchestrationMode ? (
                     <div className="route-surface route-page">
@@ -539,6 +540,8 @@ export function AppShell() {
                 </span>
               </TooltipButton>
             )}
+
+            {!takeOver && !shellTakeOver ? <OrchestrationCompanionFab /> : null}
           </div>
         </PortalVisibilityProvider>
         {page === "settings" && !shellTakeOver ? (

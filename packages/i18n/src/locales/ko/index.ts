@@ -1101,6 +1101,9 @@ sklm: {
       info: "정보",
       voice: "음성",
     },
+    extra: {
+      ...en.settings.extra,
+    },
     configSync: {
       title: "Cloud sync",
       experimental: "실험적",

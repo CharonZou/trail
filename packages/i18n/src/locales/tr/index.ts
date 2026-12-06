@@ -1101,6 +1101,9 @@ sklm: {
       info: "Bilgi",
       voice: "Ses",
     },
+    extra: {
+      ...en.settings.extra,
+    },
     configSync: {
       title: "Bulut senkronizasyonu",
       experimental: "Deneysel",

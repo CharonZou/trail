@@ -1093,6 +1093,9 @@ sklm: {
       info: "資訊",
       voice: "語音",
     },
+    extra: {
+      ...en.settings.extra,
+    },
     configSync: {
       title: "雲端同步",
       experimental: "實驗性",

@@ -258,6 +258,26 @@ export type AppSettings = {
   sidebarSessionTime?: boolean;
   /** Voice input settings (D-voice-runtime). */
   voice?: VoiceInputSettings;
+  /** Web search provider preferences. */
+  webSearch?: WebSearchSettings;
+  /** Messaging channel bindings (IM notifications / outbound webhooks). */
+  imChannels?: ImChannelsSettings;
+  /** Local security and trust preferences. */
+  security?: SecuritySettings;
+  /** WebUI remote-access preferences for browser / mobile clients. */
+  webuiRemote?: WebuiRemoteSettings;
+  /** Connected GitHub identity for the account sign-in card. */
+  githubAccount?: GitHubAccountSettings;
+  /** Enterprise single sign-on (OIDC / SAML) preferences. */
+  sso?: SsoSettings;
+  /** Local access-control role and approval preferences. */
+  accessControl?: AccessControlSettings;
+  /** Resource library preferences. */
+  resources?: ResourceCenterSettings;
+  /** Local code-index preferences. */
+  codeIndex?: CodeIndexSettings;
+  /** Plugin marketplace preferences shown inside Settings. */
+  market?: MarketSettings;
   /**
    * Opt-in radial context menu for the empty transcript background. Absent
    * keeps the vertical menu; see `RadialMenuPreferences` for the direction
@@ -314,4 +334,242 @@ export type RadialMenuPreferences = {
   right?: RadialMenuAction;
   down?: RadialMenuAction;
   left?: RadialMenuAction;
+};
+
+/** Supported web-search backends. `auto` probes configured engines in order. */
+export type WebSearchProviderId =
+  | "auto"
+  | "doubao"
+  | "bocha"
+  | "tavily"
+  | "brave"
+  | "searxng"
+  | "firecrawl"
+  | "infoquest"
+  | "ddgs";
+
+/** Per-provider credentials and optional custom endpoint. */
+export type WebSearchEngineEntry = {
+  apiKey?: string;
+  baseUrl?: string;
+};
+
+/** Time window for fresh results. */
+export type WebSearchTimeRange = "day" | "week" | "month" | "year" | "all";
+
+/** Web search engine preference used by the agent's search tool. */
+export type WebSearchSettings = {
+  /** Whether the web search tool is offered to the agent. */
+  enabled?: boolean;
+  /** Legacy single-engine id, kept for backward compatibility. */
+  engine?: string;
+  /** Legacy single-provider API key; new entries live under `engines`. */
+  apiKey?: string;
+  /** Maximum results returned per query. */
+  maxResults?: number;
+  /** Filter adult content from results. */
+  safeSearch?: boolean;
+  /** Preferred backend; `auto` probes configured engines in order. */
+  preferredBackend?: WebSearchProviderId;
+  /** Per-provider credentials and custom endpoints. */
+  engines?: Partial<Record<WebSearchProviderId, WebSearchEngineEntry>>;
+  /** Time window for fresh results. */
+  timeRange?: WebSearchTimeRange;
+  /** Region/country hint, e.g. `CN`, `US`. */
+  region?: string;
+  /** Preferred result language, e.g. `zh`, `en`. */
+  language?: string;
+  /** Fetch and summarize the source page body. */
+  fetchContent?: boolean;
+  /** Drop duplicate results across providers. */
+  dedupe?: boolean;
+  /** Sample query used by the connection test. */
+  testQuery?: string;
+};
+
+export type ImChannelKind =
+  | "webhook"
+  | "telegram"
+  | "weixin"
+  | "feishu"
+  | "lark"
+  | "dingding"
+  | "discord"
+  | "wecom"
+  | "slack";
+
+/** How much of the agent run is pushed to the channel. */
+export type ImReplyMode =
+  | "assistant_changes"
+  | "assistant_toolcalls_changes"
+  | "summary_changes"
+  | "streaming_card";
+
+/** One configured messaging channel for outbound agent notifications. */
+export type ImChannelConfig = {
+  id: string;
+  kind: ImChannelKind;
+  enabled?: boolean;
+  name?: string;
+  token?: string;
+  webhookUrl?: string;
+  webhookSecret?: string;
+  authHeaderName?: string;
+  appId?: string;
+  appSecret?: string;
+  replyMode?: ImReplyMode;
+  allWorkspaces?: boolean;
+};
+
+export type ImChannelsSettings = {
+  enabled?: boolean;
+  channels?: ImChannelConfig[];
+};
+
+/** Filesystem isolation profile for the host execution sandbox. */
+export type SandboxProfile = "read-only" | "workspace" | "danger-full-access";
+
+/** Global fallback for how tool/command approvals are requested. */
+export type ApprovalFallback = "untrusted" | "on-request" | "never";
+
+/** OS sandbox / host execution preferences. */
+export type ExecutionSecuritySettings = {
+  /** Force the OS sandbox on even without helper auto-detection. */
+  enabled?: boolean;
+  /** Enable the sandbox automatically once sandbox helpers are present. */
+  autoEnableWhenHelpersReady?: boolean;
+  /** Filesystem isolation profile used as the global fallback. */
+  profile?: SandboxProfile;
+  /** Fallback approval mode for commands/tools. */
+  approval?: ApprovalFallback;
+};
+
+/** Terminal command prefix policy for approval routing. */
+export type CommandPolicySettings = {
+  /** Command prefixes approved automatically. */
+  allowPrefixes?: string[];
+  /** Command prefixes that always require approval. */
+  promptPrefixes?: string[];
+};
+
+/** Local security and trust toggles. Host enforcement is layered on later. */
+export type SecuritySettings = {
+  /** Ask for confirmation before destructive file/terminal actions. */
+  confirmDestructive?: boolean;
+  /** Redact secrets and credentials from transcripts and logs. */
+  redactSecrets?: boolean;
+  /** Allow connecting to user-supplied untrusted endpoints (kept off by default). */
+  allowUntrustedEndpoints?: boolean;
+  /** Write local security/audit events to the on-disk audit log. */
+  auditLog?: boolean;
+  /** OS sandbox / host execution preferences. */
+  execution?: ExecutionSecuritySettings;
+  /** New conversations default to full access without approval prompts. */
+  grantAllDefault?: boolean;
+  /** Terminal command prefix approval policy. */
+  commandPolicy?: CommandPolicySettings;
+  /** Allow high-risk system tools (WSL, wmic, sc, reg, schtasks, ...). */
+  allowSystemTools?: boolean;
+};
+
+/** WebUI remote-access preferences for browser / mobile clients. */
+export type WebuiRemoteSettings = {
+  /** Whether the WebUI gateway exposes itself on the LAN. */
+  enabled?: boolean;
+  /** Admin login username for the remote session. */
+  username?: string;
+  /** Whether an admin password has been set. */
+  passwordSet?: boolean;
+  /** Discovered LAN / localhost access URLs (host-reported). */
+  accessUrls?: string[];
+};
+
+/** Connected GitHub identity for the account sign-in card. Filled back by the host/market backend. */
+export type GitHubAccountSettings = {
+  /** Whether a GitHub identity is currently connected. */
+  connected?: boolean;
+  /** GitHub numeric user id. */
+  id?: number;
+  /** GitHub login handle, e.g. `octocat`. */
+  login?: string;
+  /** Display name shown beside the login. */
+  name?: string;
+  /** Avatar image URL from GitHub. */
+  avatarUrl?: string;
+};
+
+export type SsoProvider = "none" | "oidc" | "saml";
+
+/** Enterprise single sign-on preferences. Connection validation lands with the host. */
+export type SsoSettings = {
+  enabled?: boolean;
+  provider?: SsoProvider;
+  /** OIDC issuer URL (replaces the legacy endpoint for OIDC). */
+  issuer?: string;
+  endpoint?: string;
+  clientId?: string;
+  clientSecret?: string;
+  /** OIDC scopes, e.g. "openid email profile". */
+  scopes?: string;
+  /** Label shown on the SSO sign-in button. */
+  buttonLabel?: string;
+  /** Provision a local account automatically on first successful sign-in. */
+  autoProvision?: boolean;
+  /** Claim mapped to the stable user id. */
+  subClaim?: string;
+  /** Claim mapped to the email address. */
+  emailClaim?: string;
+  /** Claim mapped to the display name. */
+  nameClaim?: string;
+  /** Restrict SSO sign-in to this email domain; empty allows any. */
+  allowedEmailDomain?: string;
+  /** Keep the local username/password login alongside SSO. */
+  passwordLoginEnabled?: boolean;
+  /** Override the OIDC redirect URI. */
+  redirectUri?: string;
+  /** Optional explicit OpenID provider endpoints. */
+  authorizationEndpoint?: string;
+  tokenEndpoint?: string;
+  userinfoEndpoint?: string;
+};
+
+export type AccessRole = "owner" | "member" | "viewer";
+
+/** Local access-control preferences for this install. */
+export type AccessControlSettings = {
+  /** Default role assigned to a new local collaborator. */
+  defaultRole?: AccessRole;
+  /** Require approval before tool calls run under a non-owner role. */
+  requireApprovalForTools?: boolean;
+};
+
+/** Resource library / asset folder preferences. */
+export type ResourceCenterSettings = {
+  /** Directory scanned for reusable assets, prompts, and references. */
+  libraryPath?: string;
+  /** Keep the library in sync with the open project folder. */
+  watchProjects?: boolean;
+};
+
+/** Local code-index preferences used by search and retrieval. */
+export type CodeIndexSettings = {
+  enabled?: boolean;
+  /** Re-index project files automatically after edits. */
+  autoIndex?: boolean;
+  /** Newline/comma-separated glob include patterns. */
+  includeGlobs?: string;
+  /** Newline/comma-separated glob exclude patterns (gitignore style). */
+  excludeGlobs?: string;
+  /** Comma-separated file extensions to index, e.g. `.ts,.md`. */
+  fileExtensions?: string;
+  /** Skip dependency and VCS directories such as node_modules, .git, dist. */
+  excludeDependencyDirs?: boolean;
+  /** Include dotfiles and hidden directories in the index. */
+  indexHiddenFiles?: boolean;
+};
+
+/** Plugin marketplace preferences surfaced inside Settings. */
+export type MarketSettings = {
+  /** Refresh the marketplace catalog when the entry opens. */
+  autoRefresh?: boolean;
 };

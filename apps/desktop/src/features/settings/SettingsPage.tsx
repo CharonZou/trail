@@ -17,23 +17,31 @@ import {
 } from "../../lib/settings-search";
 import { pluginViewIcon } from "../../lib/plugin-view-icons";
 import {
+  IconActivity,
   IconArchive,
   IconBookOpen,
   IconBot,
+  IconChat,
   IconChevronLeft,
   IconClose,
+  IconCode,
+  IconDatabase,
   IconFileText,
   IconGlobe,
   IconInfo,
+  IconKey,
   IconKeyboard,
+  IconLayoutGrid,
   IconLayoutSwap,
   IconPalette,
   IconSearch,
   IconServer,
+  IconShield,
   IconSliders,
   IconSparkles,
   IconCloudDown,
   IconMic,
+  IconUser,
 } from "../../components/icons";
 import { Badge, Button, cx, SegmentedControl, SettingsToggle, TooltipButton } from "../../components/ui";
 import { BrandLogo } from "../../components/BrandLogo";
@@ -74,6 +82,18 @@ import { WindowActionSection } from "./window-actions";
 import { PluginScenicThemesDestination } from "../../components/settings/PluginScenicThemesDestination";
 import { ConfigSyncPage } from "../../components/settings/ConfigSyncPage";
 import { StorageSettingsSection } from "./StorageSettingsSection";
+import {
+  AccessControlPage,
+  CodeIndexPage,
+  ImChannelsPage,
+  MarketEntryPage,
+  ResourcesPage,
+  SecurityPage,
+  SsoPage,
+  UsageStatsPage,
+  WebSearchPage,
+  RemoteAccessPage,
+} from "./extra/ExtraSettingsPages";
 
 type SettingsTab = ReturnType<typeof useAppStore.getState>["settingsTab"];
 
@@ -255,6 +275,16 @@ export function SettingsPage() {
       sync: <IconCloudDown size={14} />,
       remoteHosts: <IconGlobe size={14} />,
       voice: <IconMic size={14} />,
+      webSearch: <IconSearch size={14} />,
+      imChannels: <IconChat size={14} />,
+      security: <IconShield size={14} />,
+      webuiRemote: <IconGlobe size={14} />,
+      sso: <IconKey size={14} />,
+      accessControl: <IconUser size={14} />,
+      usageStats: <IconActivity size={14} />,
+      resources: <IconDatabase size={14} />,
+      codeIndex: <IconCode size={14} />,
+      market: <IconLayoutGrid size={14} />,
       about: <IconInfo size={14} />,
     };
     return navEntries.map((entry) => ({
@@ -295,7 +325,21 @@ export function SettingsPage() {
 
   const activeNavItem = navItems.find((item) => item.id === tab);
   const activeTitleKey = activeNavItem?.titleKey ?? "settings.title";
-  const tabNeedsSettings = ["general", "ai", "shortcuts", "agent"].includes(tab);
+  const tabNeedsSettings = [
+    "general",
+    "ai",
+    "shortcuts",
+    "agent",
+    "webSearch",
+    "imChannels",
+    "security",
+    "webuiRemote",
+    "sso",
+    "accessControl",
+    "resources",
+    "codeIndex",
+    "market",
+  ].includes(tab);
   const settingsLayout = settingsTierOf(settings);
   const nextSettingsLayout = nextSettingsTier(settingsLayout);
   const layoutTierLabels = {
@@ -720,6 +764,44 @@ export function SettingsPage() {
           {tab === "sync" && !tabHidden && <ConfigSyncPage />}
 
           {tab === "remoteHosts" && !tabHidden && <RemoteHostsPage />}
+
+          {tab === "webSearch" && settings && (
+            <WebSearchPage settings={settings} saveSettings={saveSettings} onOpenPage={setPage} />
+          )}
+
+          {tab === "imChannels" && settings && (
+            <ImChannelsPage settings={settings} saveSettings={saveSettings} onOpenPage={setPage} />
+          )}
+
+          {tab === "security" && settings && (
+            <SecurityPage settings={settings} saveSettings={saveSettings} onOpenPage={setPage} />
+          )}
+
+          {tab === "webuiRemote" && settings && (
+            <RemoteAccessPage settings={settings} saveSettings={saveSettings} onOpenPage={setPage} />
+          )}
+
+          {tab === "sso" && settings && (
+            <SsoPage settings={settings} saveSettings={saveSettings} onOpenPage={setPage} />
+          )}
+
+          {tab === "accessControl" && settings && (
+            <AccessControlPage settings={settings} saveSettings={saveSettings} onOpenPage={setPage} />
+          )}
+
+          {tab === "usageStats" && <UsageStatsPage />}
+
+          {tab === "resources" && settings && (
+            <ResourcesPage settings={settings} saveSettings={saveSettings} onOpenPage={setPage} />
+          )}
+
+          {tab === "codeIndex" && settings && (
+            <CodeIndexPage settings={settings} saveSettings={saveSettings} onOpenPage={setPage} />
+          )}
+
+          {tab === "market" && settings && (
+            <MarketEntryPage settings={settings} saveSettings={saveSettings} onOpenPage={setPage} />
+          )}
 
           {tab === "about" && (
             <div className="settings-stack">

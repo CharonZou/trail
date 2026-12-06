@@ -663,6 +663,39 @@ fn session_for_task_resolves_bound_session_or_null() {
 }
 
 #[test]
+fn bind_task_session_resolves_and_rebinds() {
+    let (_dir, db) = open_db();
+
+    let task = tasks::create(&db, &json!({ "title": "Bound", "roleCode": "ops" })).unwrap();
+    let task_id = task["task"]["id"].as_str().unwrap().to_string();
+
+    let bound = links::bind_task_session(
+        &db,
+        &json!({ "taskId": task_id, "sessionId": "sess-a", "roleCode": "ops" }),
+    )
+    .unwrap();
+    assert_eq!(bound["sessionId"], "sess-a");
+
+    let resolved = links::session_for_task(&db, &json!({ "taskId": task_id })).unwrap();
+    assert_eq!(resolved["sessionId"], "sess-a");
+
+    // Rebinding the task to another session replaces the prior link target.
+    links::bind_task_session(&db, &json!({ "taskId": task_id, "sessionId": "sess-b" })).unwrap();
+    let rebound = links::session_for_task(&db, &json!({ "taskId": task_id })).unwrap();
+    assert_eq!(rebound["sessionId"], "sess-b");
+
+    // A missing task cannot be bound.
+    let missing =
+        links::bind_task_session(&db, &json!({ "taskId": "ghost", "sessionId": "sess-c" }))
+            .unwrap_err();
+    assert_eq!(missing.kind, "NOT_FOUND");
+
+    // Missing required identifiers are rejected as invalid params.
+    let no_session = links::bind_task_session(&db, &json!({ "taskId": task_id })).unwrap_err();
+    assert_eq!(no_session.kind, "INVALID_PARAMS");
+}
+
+#[test]
 fn workflow_trigger_records_run_and_derives_proposed_task() {
     let (_dir, db) = open_db();
 
@@ -693,6 +726,57 @@ fn workflow_trigger_records_run_and_derives_proposed_task() {
     assert_eq!(paused.kind, "INVALID_PARAMS");
 
     let missing = workflow::trigger(&db, &json!({ "workflowId": "nope" })).unwrap_err();
+    assert_eq!(missing.kind, "NOT_FOUND");
+}
+
+#[test]
+fn workflow_trigger_derives_one_task_per_node_and_finishes_run() {
+    let (_dir, db) = open_db();
+
+    let workflow = workflow::create(
+        &db,
+        &json!({
+            "name": "Report Flow",
+            "description": "Fallback brief",
+            "nodesJson": [
+                { "label": "Collect", "prompt": "Gather sources" },
+                { "label": "Draft", "roleCode": "writer" },
+                "Publish"
+            ]
+        }),
+    )
+    .unwrap()["workflow"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let triggered = workflow::trigger(&db, &json!({ "workflowId": workflow })).unwrap();
+    let tasks = triggered["tasks"].as_array().unwrap();
+    assert_eq!(tasks.len(), 3);
+    assert_eq!(tasks[0]["title"], "Report Flow · Collect");
+    assert_eq!(tasks[0]["description"], "Gather sources");
+    assert_eq!(tasks[1]["roleCode"], "writer");
+    assert_eq!(tasks[1]["description"], "Fallback brief");
+    assert_eq!(tasks[2]["title"], "Report Flow · Publish");
+
+    let run_id = triggered["run"]["id"].as_str().unwrap().to_string();
+    let listed = workflow::list_runs(&db, &json!({ "workflowId": workflow })).unwrap();
+    let node_count = listed["runs"][0]["resultJson"]["nodeCount"]
+        .as_i64()
+        .unwrap();
+    assert_eq!(node_count, 3);
+
+    let finished = workflow::finish_run(
+        &db,
+        &json!({ "runId": run_id, "status": "completed", "resultJson": { "summary": "ok" } }),
+    )
+    .unwrap();
+    assert_eq!(finished["run"]["status"], "completed");
+    assert!(finished["run"]["finishedAt"].is_string());
+    assert_eq!(finished["run"]["resultJson"]["summary"], "ok");
+
+    let missing =
+        workflow::finish_run(&db, &json!({ "runId": "ghost", "status": "failed" })).unwrap_err();
     assert_eq!(missing.kind, "NOT_FOUND");
 }
 

@@ -344,6 +344,14 @@ export const IPC = {
      * `JevClassify` tool makes, and only a key that answered is stored.
      */
     jevTest: "pi-desktop/jev/test",
+    /**
+     * Verify a GitHub personal access token against the GitHub API, persist it
+     * in Host secure storage, and return the non-secret profile. The token
+     * never crosses back to the renderer.
+     */
+    githubVerifyToken: "pi-desktop/github/verifyToken",
+    /** Remove the stored GitHub token; the renderer clears the cached profile. */
+    githubDisconnect: "pi-desktop/github/disconnect",
     providersListModels: "pi-desktop/providers/listModels",
     /**
      * Look one model id up in the local models.dev snapshot.

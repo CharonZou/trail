@@ -90,6 +90,8 @@ export function OrchestrationTasksPage() {
   const { data, loading, error, refresh } = useOrchestrationWorkspace();
   const showToast = useAppStore((state) => state.showToast);
   const selectSession = useAppStore((state) => state.selectSession);
+  const newSession = useAppStore((state) => state.newSession);
+  const sendPrompt = useAppStore((state) => state.sendPrompt);
   const setPage = useAppStore((state) => state.setPage);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [query, setQuery] = useState("");
@@ -150,12 +152,25 @@ export function OrchestrationTasksPage() {
     if (!selected) return;
     await run(async () => {
       const linked = await api.orchestrationTaskSession(selected.id);
-      if (!linked.sessionId) {
-        showToast(t("orchestration.tasks.noSession"), { variant: "error" });
+      if (linked.sessionId) {
+        await selectSession(linked.sessionId);
+        setPage("chat");
         return;
       }
-      await selectSession(linked.sessionId);
-      setPage("chat");
+      const brief = selected.description
+        ? `${selected.title}\n\n${selected.description}`
+        : selected.title;
+      await newSession();
+      const sessionId = useAppStore.getState().activeSessionId;
+      if (sessionId) {
+        await api.orchestrationBindTaskSession(selected.id, sessionId, selected.roleCode);
+        await sendPrompt(brief, undefined, sessionId, (acceptedId) => {
+          if (acceptedId && acceptedId !== sessionId) {
+            void api.orchestrationBindTaskSession(selected.id, acceptedId, selected.roleCode);
+          }
+        });
+      }
+      await setPage("chat");
     });
   };
 

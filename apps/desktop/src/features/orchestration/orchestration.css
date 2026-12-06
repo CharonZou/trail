@@ -481,3 +481,68 @@
   .orchestration-spinner { animation: none; }
   .orchestration-record-card { transition: none; }
 }
+
+/* --- Xiao V floating front-desk assistant -------------------------------- */
+
+.orchestration-companion-fab {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 8px;
+  border: 1px solid color-mix(in srgb, #4f8dff 38%, transparent);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, #0a0f1e 92%, transparent);
+  color: #dbe7f5;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), 0 0 14px color-mix(in srgb, #4f8dff 28%, transparent);
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+.orchestration-companion-fab:hover {
+  transform: translateY(-2px);
+  border-color: #4f8dff;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42), 0 0 20px color-mix(in srgb, #4f8dff 42%, transparent);
+}
+
+.orchestration-companion-avatar {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(160deg, #4f8dff, #6b46c1);
+  color: #fff;
+  flex: none;
+}
+
+.orchestration-companion-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+
+.orchestration-companion-label strong {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-body);
+}
+
+.orchestration-companion-label small {
+  font-size: var(--text-2xs);
+  line-height: var(--leading-body);
+  opacity: 0.72;
+}
+
+@media (max-width: 720px) {
+  .orchestration-companion-label small { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orchestration-companion-fab { transition: none; }
+}

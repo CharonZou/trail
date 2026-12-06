@@ -6,6 +6,13 @@
 export const JEV_API_KEY_SECRET_REF = "secret:app:typesafe-jev";
 
 /**
+ * The GitHub personal access token backing the first-party account sign-in
+ * card. Only the main process ever reads this reference; the renderer receives
+ * non-secret profile fields (login/name/avatar) through settings.
+ */
+export const GITHUB_ACCOUNT_SECRET_REF = "secret:app:github-account";
+
+/**
  * The TypeSafe System One endpoint behind Jev, and the classifier it asks.
  *
  * The settings key check calls this address. The Agent's `JevClassify` tool

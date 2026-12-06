@@ -14,7 +14,10 @@ const sdkSource = readFileSync(
   join(repoRoot, "packages/plugin-sdk/src/index.ts"),
   "utf8",
 );
-const demoRoot = join(desktopRoot, "resources/plugins/pi.workbench-demo");
+// The orchestration bridge keeps its conformance fixture out of the shipped
+// plugins directory: 1.0.6 ships only the native mode, and this view exists to
+// prove the plugin-facing bridge contract.
+const demoRoot = join(desktopRoot, "test/fixtures/plugins/workbench-demo");
 const demoView = readFileSync(join(demoRoot, "views/index.html"), "utf8");
 const demoManifest = JSON.parse(
   readFileSync(join(demoRoot, "manifest.json"), "utf8"),
